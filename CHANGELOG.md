@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (2026-12-01) — Download dropdown + RAG environment/municipal query types
+
+- **Professional download dropdown** in adjudication UI (`app/templates/_download_dropdown.html`, `app/static/css/theme.css`): groups Word (.docx) and AsciiDoc (.adoc) under single toggle buttons for Petition and Permission Letter, replacing four crowded buttons with two clean dropdowns. Uses native `<details>/<summary>` (no JS), with keyboard-accessible focus styles and chevron animation.
+- **New "environment" query type** (`app/rag/query_type_registry.py`, `app/rag/retrieval/legal_query_classifier.py`, `app/rag/retrieval/query_classifier.py`): classifier patterns for EPA, Water Act, Air Act, pollution, emissions, hazardous waste, toxic; dedicated context budget (30 chunks / 30k chars) and prompt directive citing specific environmental provisions, standards, and regulatory authorities.
+- **New "municipal" query type** (`app/rag/query_type_registry.py`, `app/rag/retrieval/legal_query_classifier.py`, `app/rag/retrieval/query_classifier.py`, `app/rag/retrieval/municipal_patterns.py`): classifier patterns for KMC, ULB, municipal commissioner, ward, civic body, municipal law/codes, city law, local government; dedicated context budget (30 chunks / 30k chars) and prompt directive for municipal provisions and compliance requirements. Patterns extracted to shared module `municipal_patterns.py` to deduplicate across both classifiers.
+- **Legacy `QueryClassifier` parity** (`app/rag/retrieval/query_classifier.py`): added `ENVIRONMENT` enum member and regex pattern so environment queries classify consistently in both classifiers.
+- **Query-type registry budgets** (`app/rag/query_type_registry.py`): explicit `(30, 30000)` budgets registered for environment/municipal in `QueryTypeSpec`, removing private fallback dict from `ContextBuilder`.
+- **Domain-router fix** (`app/rag/domain_router.py`): skip FSSAI authority filter for non-FSSAI collections (environment, municipal, etc.) so filters don't zero results on those corpora.
+
+### Fixed (2026-12-01)
+
+- **Table `overflow:hidden` clipping dropdown menus** (`app/static/css/theme.css`): removed `overflow: hidden` from `.data-table`, added `overflow-y: visible` to `.table-container` so absolutely-positioned dropdown menus render correctly above the table.
+- **Dropdown keyboard accessibility** (`app/static/css/theme.css`): added `:focus-visible` styles for summary trigger and dropdown items.
+
 ### Fixed (2026-10-25) — CI RAG test isolation + fast-test timeout
 
 - **Reranker can no longer turn a good pool into "no evidence"**
