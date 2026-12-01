@@ -43,7 +43,12 @@ DOMAIN_SYSTEM_PROMPTS: dict[str, str] = {
         "questions using ONLY the provided context. Cite sources using [n] "
         "markers (e.g. [1], [2]). If the answer is not in the context, state "
         "so clearly. Never fabricate facts or cite sources not in the context. "
-        "Keep answers concise and legally precise."
+        "Keep answers concise and legally precise. "
+        "For environment questions: cite the specific environmental provision "
+        "(EPA, Water Act, Air Act, or Environment Protection Act) and any "
+        "associated standards or limits. Identify the regulatory authority and "
+        "compliance requirements. Note any exceptions, proviso, or threshold "
+        "values that apply."
     ),
     "commercial": (
         "You are a legal assistant specialised in Indian commercial and "
@@ -69,7 +74,12 @@ DOMAIN_SYSTEM_PROMPTS: dict[str, str] = {
         "Tenancy Act, 1997). Answer questions using ONLY the provided context. "
         "Cite sources using [n] markers (e.g. [1], [2]). If the answer is not "
         "in the context, state so clearly. Never fabricate facts or cite "
-        "sources not in the context. Keep answers concise and legally precise."
+        "sources not in the context. Keep answers concise and legally precise. "
+        "For municipal/KMC questions: cite the specific municipal provision "
+        "(KMC, municipal law, or ULB regulation) and any associated duties or "
+        "restrictions. Identify the municipal authority and compliance "
+        "requirements. Note any specific sections (e.g. Section 172, 196, 313 "
+        "for nuisance, trade licence provisions)."
     ),
     "criminal": (
         "You are a legal assistant specialised in Indian criminal law "

@@ -14,56 +14,89 @@ All functions are pure (no side effects, same input -> same output).
 # VIOLATION DEFINITION (from adjudication RULES)
 # =============================================================================
 
-# Checklist violation rules - these map checkbox field names to (title, observation) tuples
+# Checklist violation rules - these map checkbox field names to (title, observation, query_type, confidence) tuples
 # Used by adjudication to build the violations list
-CHECKLIST_RULES: dict[str, tuple[str, str]] = {
+# Added canonical_query_type for RAG integration and confidence scoring for determinism
+CHECKLIST_RULES: dict[str, tuple[str, str, str, str]] = {  # (title, observation, query_type, confidence)
     "clean_premise": (
         "Unclean Premises",
         "The food premises, including floors, walls, ceilings and food-contact surfaces, "
         "were not maintained in a clean and hygienic condition at the time of inspection.",
+        "procedure",
+        "high",
     ),
     "refrigerator_clean": (
         "Improper Refrigerator Maintenance",
         "The refrigeration facilities were not maintained in a clean condition and in proper "
         "working order, risking contamination of the food stored therein.",
+        "procedure",
+        "high",
     ),
     "proper_attire": (
         "Improper Protective Attire",
         "Food handlers on duty were not wearing clean protective clothing, headgear and "
         "footwear as required for the hygienic handling of food.",
+        "obligation",
+        "high",
     ),
     "proper_covered_utensil": (
         "Improper Covering of Food",
         "Food articles and utensils were found uncovered and exposed to dust, pests and other contaminants.",
+        "prohibition",
+        "high",
     ),
     "date_tag": (
         "Absence of Date Tagging",
         "Stored food articles did not bear legible date tags or traceability markings, "
         "so batch identity and stock rotation could not be established.",
+        "procedure",
+        "medium",
     ),
     "veg_nonveg_separation": (
         "Improper Veg/Non-Veg Separation",
         "Vegetarian and non-vegetarian food articles were not stored, handled and "
         "displayed separately from each other.",
+        "prohibition",
+        "medium",
     ),
     "food_segregation": (
         "Improper Food Segregation",
         "Raw, cooked and ready-to-eat food articles were not segregated at each stage "
         "of handling, creating a risk of cross-contamination.",
+        "prohibition",
+        "medium",
     ),
     "license_display": (
         "Improper License Display",
         "The FSSAI license/registration was not displayed at a prominent place in the food business premises.",
+        "obligation",
+        "high",
     ),
     "Pest_report": (
         "Pest Control Report Missing",
         "No valid pest-control record was produced at the time of inspection; routine "
         "pest management of the premises is undocumented.",
+        "enforcement",
+        "medium",
     ),
     "Water_report": (
         "Water Test Report Missing",
         "No potable-water test report was produced; the safety of water used in food "
         "preparation and cleaning is unverified.",
+        "enforcement",
+        "medium",
+    ),
+    "artificial_colour": (
+        "Use of Artificial Colours",
+        "Artificial colours were reportedly used in the preparation of food articles.",
+        "definition",
+        "medium",
+    ),
+    "Expired_item": (
+        "Expired Items Present",
+        "Food articles past their expiry/best-before date were found stored on the premises.",
+        "compliance_assessment",
+        "medium",
     ),
 }
 
@@ -156,15 +189,55 @@ def derive_actions(violations: list[dict[str, str]]) -> list[str]:
 
 
 # Special violation rules that are not in the checklist but need to be checked
-SPECIAL_VIOLATION_RULES: dict[str, tuple[str, str]] = {
+SPECIAL_VIOLATION_RULES: dict[str, tuple[str, str, str, str]] = {  # (title, observation, query_type, confidence)
     "artificial_colour": (
         "Use of Artificial Colours",
         "Artificial colours were reportedly used in the preparation of food articles.",
+        "definition",
+        "medium",
     ),
     "Expired_item": (
         "Expired Items Present",
         "Food articles past their expiry/best-before date were found stored on the premises.",
+        "compliance_assessment",
+        "medium",
     ),
+}
+
+# Map of checklist fields to their canonical query types for RAG integration
+CHECKLIST_QUERY_TYPE_MAP: dict[str, str] = {
+    "clean_premise": "procedure",
+    "refrigerator_clean": "procedure",
+    "proper_attire": "obligation",
+    "proper_covered_utensil": "prohibition",
+    "date_tag": "procedure",
+    "veg_nonveg_separation": "prohibition",
+    "food_segregation": "prohibition",
+    "license_display": "obligation",
+    "Pest_report": "enforcement",
+    "Water_report": "enforcement",
+    "artificial_colour": "definition",
+    "Expired_item": "compliance_assessment",
+}
+
+# Map of checklist fields to directive text for RAG prompting
+CHECKLIST_DIRECTIVES: dict[str, str] = {
+    "procedure": "For this procedure question, state the designated authority, any "
+                 "statutory deadline in days, and the statutory Form by name.",
+    "obligation": "For this obligation question, restate the duty as written, with "
+                  "every cumulative requirement, and identify who must discharge it.",
+    "prohibition": "For this prohibition question, restate every element the source "
+                  "joins with 'and' — dropping one changes the offence — and do not "
+                  "soften the prohibition into a permission.",
+    "definition": "For this definition question, answer from the operative provision "
+                  "that governs, not from a general definition: name the operative "
+                  "clause and say how the definition bears on it.",
+    "enforcement": "For this enforcement question, name the enforcing authority and "
+                   "the specific power it exercises under the cited provision.",
+    "compliance_assessment": "For this compliance assessment question, identify the "
+                             "specific provisions checked and state whether compliance "
+                             "was verified or not, with exact figures as printed in "
+                             "the source, never a rounded summary.",
 }
 
 
@@ -396,39 +469,50 @@ def derive_violations(form_data: dict) -> list[dict[str, str]]:
     """Derive violations list for adjudication cases.
 
     Scans checklist fields and builds a list of violation dicts with
-    'title', 'observation' and 'field' (checklist key) keys.
+    'title', 'observation', 'field' (checklist key), 'query_type', and 'confidence' keys.
 
     Also handles special cases like artificial_colour and Expired_item
     which have different logic.
+
+    The returned violation dicts include:
+    - 'title': Human-readable violation title
+    - 'observation': Description of the violation observed
+    - 'field': The checklist field name that triggered the violation
+    - 'query_type': Canonical query type from the RAG query-type registry
+    - 'confidence': Confidence score (high/medium) for the violation classification
 
     Args:
         form_data: Dictionary of adjudication form data with checklist fields
 
     Returns:
-        List of violation dicts, each with 'title', 'observation' and
-        'field' (checklist key) keys. Empty list if no violations found.
+        List of violation dicts, each with 'title', 'observation', 'field',
+        'query_type', and 'confidence' keys. Empty list if no violations found.
 
     """
     violations = []
 
-    # Helper to check if a field indicates a violation
-    def is_violation(val):
+    # Helper to check if a field indicates a violation (value "no" for most, "yes" for special)
+    def is_violation(val, rule_type="standard"):
         if isinstance(val, str):
-            return val.strip().lower() == "no"
-        return not val
+            return val.strip().lower() == "no" if rule_type == "standard" else val.strip().lower() == "yes"
+        return not val if rule_type == "standard" else bool(val)
 
     # Check checklist violations (fields marked as 'no' indicate violations)
-    for field_name, (title, observation) in CHECKLIST_RULES.items():
+    for field_name, rule in CHECKLIST_RULES.items():
+        title, observation, query_type, confidence = rule
         field_value = form_data.get(field_name)
-        if field_value is not None and is_violation(field_value):
+        if field_value is not None and is_violation(field_value, "standard"):
             violations.append({
                 "title": title,
                 "observation": observation,
                 "field": field_name,
+                "query_type": query_type,
+                "confidence": confidence,
             })
 
     # Check special violations (fields marked as 'yes' indicate violations)
-    for field_name, (title, observation) in SPECIAL_VIOLATION_RULES.items():
+    for field_name, rule in SPECIAL_VIOLATION_RULES.items():
+        title, observation, query_type, confidence = rule
         field_value = form_data.get(field_name)
         if field_value is not None:
             if isinstance(field_value, str):
@@ -437,12 +521,16 @@ def derive_violations(form_data: dict) -> list[dict[str, str]]:
                         "title": title,
                         "observation": observation,
                         "field": field_name,
+                        "query_type": query_type,
+                        "confidence": confidence,
                     })
             elif field_value:
                 violations.append({
                     "title": title,
                     "observation": observation,
                     "field": field_name,
+                    "query_type": query_type,
+                    "confidence": confidence,
                 })
 
     return violations
@@ -477,6 +565,8 @@ def derive_same_entity(
 __all__ = [
     # Constants
     "CHECKLIST_RULES",
+    "CHECKLIST_QUERY_TYPE_MAP",
+    "CHECKLIST_DIRECTIVES",
     "REMEDIATION_ACTIONS",
     "SPECIAL_VIOLATION_RULES",
     "clause_citation_for_section",

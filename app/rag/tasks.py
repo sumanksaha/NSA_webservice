@@ -411,6 +411,7 @@ def run_retrieval_pipeline(
         "latency_ms": latency_ms,
         "retrieval_latency_ms": result.latency_ms,
         "error": result.error,
+        "source": result.source,
         "log_id": str(log_entry.id) if log_entry else None,
         **enrichment,
     }

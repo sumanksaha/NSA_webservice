@@ -6,7 +6,7 @@ block extra_css %}
         font-style: italic;
     }
 </style>
-{% endblock %} {% block content %}
+{% endblock %} {% from "_download_dropdown.html" import download_dropdown %} {% block content %}
 <div class="card">
     <div class="card-header">
         <h2><i class="fa-solid fa-scale-balanced"></i> Non sample- adjudication Portal</h2>
@@ -635,20 +635,20 @@ block extra_css %}
                         >
                             <i class="fa-solid fa-clipboard-check"></i> Validate
                         </button>
-                        <a
-                            href="{{ url_for('adjudication.download_docx', case_id=c.id, doc_type='petition') }}"
-                            class="btn btn-secondary btn-sm"
-                            title="Download Petition as Word"
-                        >
-                            <i class="fa-solid fa-file-word"></i> Petition
-                        </a>
-                        <a
-                            href="{{ url_for('adjudication.download_docx', case_id=c.id, doc_type='permission') }}"
-                            class="btn btn-secondary btn-sm"
-                            title="Download Permission Letter as Word"
-                        >
-                            <i class="fa-solid fa-file-word"></i> Permission
-                        </a>
+                        {{ download_dropdown(
+                            docx_url=url_for('adjudication.download_docx', case_id=c.id, doc_type='petition'),
+                            adoc_url=url_for('adjudication.download_adoc', case_id=c.id, doc_type='petition'),
+                            label='Petition',
+                            docx_title='Download Petition as Word',
+                            adoc_title='Download Petition as AsciiDoc'
+                        ) }}
+                        {{ download_dropdown(
+                            docx_url=url_for('adjudication.download_docx', case_id=c.id, doc_type='permission'),
+                            adoc_url=url_for('adjudication.download_adoc', case_id=c.id, doc_type='permission'),
+                            label='Permission',
+                            docx_title='Download Permission Letter as Word',
+                            adoc_title='Download Permission Letter as AsciiDoc'
+                        ) }}
                         <button
                             type="button"
                             class="btn btn-primary btn-sm js-petition-pdf"

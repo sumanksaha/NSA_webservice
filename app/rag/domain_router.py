@@ -224,10 +224,13 @@ def run_multi_collection_retrieval(
         domain = collection.replace("_legal_768", "")
         domain_of[collection] = domain
         retriever = build_hybrid_retriever(collection)
+        # Only pass authority filter to FSSAI collection; other collections
+        # don't have FSSAI-authority documents, so the filter would zero results
+        coll_filters = None if domain != "fssai" else filters
         res = retriever.retrieve(
             query,
             top_k=per_collection_top_k,
-            filters=filters,
+            filters=coll_filters,
             query_type=query_type,
             rrf_k=rrf_k,
         )

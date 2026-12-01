@@ -15,11 +15,13 @@ from app.rag.retrieval.legal_query_classifier import (
     DEFAULT_CONFIG,
     DEFINITION_CONFIG,
     LEGAL_QUERY_TYPES,
+    MUNICIPAL_CONFIG,
     QUERY_TYPE_CONFIGS,
     classify_legal_query,
     classify_with_confidence,
     get_config,
 )
+from app.rag.retrieval.query_classifier import QueryClassifier, QueryType
 
 
 def test_definition_explicit_ask():
@@ -138,3 +140,54 @@ def test_planner_provision_query_keeps_lookup_intent():
     from app.rag.planning.query_planner import _extract_intent
 
     assert _extract_intent("procedure under Section 69") is Intent.LOOKUP
+
+
+def test_municipal_kmc_classifies_as_municipal():
+    assert classify_legal_query("What does KMC section 45 say about trade licences?") == "municipal"
+
+
+def test_municipal_kolkata_municipal_corporation_classifies():
+    assert classify_legal_query("Kolkata Municipal Corporation building bye-laws") == "municipal"
+
+
+def test_municipal_commissioner_classifies():
+    assert classify_legal_query("Municipal commissioner powers under the act") == "municipal"
+
+
+def test_municipal_ulb_classifies():
+    assert classify_legal_query("ULB solid waste management rules") == "municipal"
+
+
+def test_municipal_ward_classifies():
+    assert classify_legal_query("Ward committee election procedure") == "municipal"
+
+
+def test_municipal_civic_body_classifies():
+    assert classify_legal_query("Civic body property tax assessment") == "municipal"
+
+
+def test_municipal_non_kmc_corporation_classifies():
+    # Non-KMC municipal corporation should still match municipal.
+    assert classify_legal_query("Municipal corporation drainage bylaws") == "municipal"
+
+
+def test_municipal_councillor_classifies():
+    assert classify_legal_query("Councillor responsibilities in the ward") == "municipal"
+
+
+def test_municipal_has_dedicated_config():
+    assert get_config("municipal") is MUNICIPAL_CONFIG
+    assert MUNICIPAL_CONFIG is not DEFAULT_CONFIG
+
+
+def test_legacy_query_classifier_municipal():
+    classifier = QueryClassifier()
+    assert classifier.classify("KMC trade licence rules") == QueryType.MUNICIPAL
+    assert classifier.classify("Municipal commissioner powers") == QueryType.MUNICIPAL
+    assert classifier.classify("Ward committee bylaws") == QueryType.MUNICIPAL
+
+
+def test_legacy_query_classifier_municipal_not_general_qa():
+    classifier = QueryClassifier()
+    # Municipal keywords should not fall through to GENERAL_QA.
+    assert classifier.classify("Kolkata Municipal Corporation section 100") != QueryType.GENERAL_QA

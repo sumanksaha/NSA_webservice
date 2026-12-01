@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import logging
 import re
+
+from app.rag.retrieval.municipal_patterns import MUNICIPAL_PATTERN_LEGACY
 from enum import StrEnum
 from typing import Any, ClassVar, Protocol
 
@@ -65,6 +67,8 @@ class QueryType(StrEnum):
     AUTHORITY = "authority"
     FACT_PATTERN = "fact_pattern"
     COMPLIANCE_ASSESSMENT = "compliance_assessment"
+    MUNICIPAL = "municipal"
+    ENVIRONMENT = "environment"
     # Legacy compatibility
     SECTION_LOOKUP = "section_lookup"
     PROVISION_SEARCH = "provision_search"
@@ -215,6 +219,23 @@ _QUERY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
             re.IGNORECASE,
         ),
     ),
+    # Environment queries — EPA, Water Act, Air Act, pollution, emissions
+    (
+        "environment",
+        re.compile(
+            r"\b(epa|environmental?\s+protection\s+act|water\s+act|air\s+act"
+            r"|pollution|water\s+pollution|air\s+pollution|emission|discharge"
+            r"|hazardous\s+waste|toxic)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # Municipal queries — KMC, ULB, municipal commissioner, ward, civic body.
+    # Placed before general_qa so municipal questions are typed instead of
+    # falling through to the fallback. Pattern shared with legal_query_classifier.
+    (
+        "municipal",
+        re.compile(MUNICIPAL_PATTERN_LEGACY, re.IGNORECASE),
+    ),
     # General fallback
     ("general_qa", re.compile(r".+", re.IGNORECASE)),
 ]
@@ -237,7 +258,7 @@ class QueryClassifier:
 
     Classification priority: amendment → section_lookup → case_law →
     penalty → prohibition → authority → cross_reference → definition →
-    obligation → procedure → provision_search → general_qa.
+    obligation → procedure → provision_search → environment → municipal → general_qa.
 
     Stateless and safe to share across requests/threads.
 
@@ -618,6 +639,8 @@ class QueryParser:
         QueryType.FACT_PATTERN: SectionQueryParser,
         QueryType.COMPLIANCE_ASSESSMENT: SectionQueryParser,
         QueryType.DEFINITION: SectionQueryParser,
+        QueryType.MUNICIPAL: SectionQueryParser,
+        QueryType.ENVIRONMENT: SectionQueryParser,
         # General queries -> AuthorityQueryParser (broadest capture)
         QueryType.GENERAL_QA: AuthorityQueryParser,
     }

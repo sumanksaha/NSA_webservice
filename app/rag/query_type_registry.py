@@ -228,6 +228,49 @@ _SPECS: Final[tuple[QueryTypeSpec, ...]] = (
         canonical="ambiguous",
         aliases=frozenset({"ambiguous", "Ambiguous"}),
     ),
+    QueryTypeSpec(
+        canonical="environment",
+        directive=(
+            "For this environment question, cite the specific environmental provision "
+            "or regulation invoked, quote the exact standard or threshold mentioned, "
+            "and state any conditions, exceptions, or thresholds that apply."
+        ),
+        budget=(30, 30_000),
+        aliases=frozenset({
+            "environment",
+            "Environment",
+            "env",
+            "environmental",
+            "Environmental",
+            "EPA",
+            "Water Act",
+            "Air Act",
+            "Environment Protection Act",
+        }),
+        surface="environment",
+    ),
+    QueryTypeSpec(
+        canonical="municipal",
+        directive=(
+            "For this municipal law question, identify the specific municipal provision "
+            "or code section, cite the governing municipal body or commissioner, "
+            "and state any conditions, exceptions, or compliance requirements."
+        ),
+        budget=(30, 30_000),
+        aliases=frozenset({
+            "municipal",
+            "Municipal",
+            "KMC",
+            "Kolkata Municipal",
+            "ULB",
+            "Urban Local Body",
+            "municipal law",
+            "municipal codes",
+            "city law",
+            "local government",
+        }),
+        surface="municipal",
+    ),
     # --- runtime-only routing types (no benchmark label, no directive) -------
     QueryTypeSpec(
         canonical="case_law",

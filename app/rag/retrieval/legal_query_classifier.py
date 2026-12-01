@@ -40,6 +40,7 @@ import re
 from dataclasses import dataclass
 
 from app.rag import query_type_registry as _registry
+from app.rag.retrieval.municipal_patterns import MUNICIPAL_PATTERNS_LEGAL
 
 # ---------------------------------------------------------------------------
 # Legal query types — aligned with the evaluation framework taxonomy
@@ -221,6 +222,16 @@ AMBIGUOUS_CONFIG = QueryTypeConfig(
     feature_weight=0.8,
 )
 
+#: Municipal: targets specific act provisions (e.g. KMC Act sections 1-636).
+#: Higher feature weight promotes act-matched chunks; higher CE head for
+#: coverage across the large municipal corpus.
+MUNICIPAL_CONFIG = QueryTypeConfig(
+    ce_weight=0.4,
+    ce_head=40,
+    hierarchy_weight=0.1,
+    feature_weight=1.2,
+)
+
 #: Canonical id -> reranker config.  Keys are canonical so the registry owns
 #: the spelling; the public ``QUERY_TYPE_CONFIGS`` table below projects them
 #: through each type's declared emitted surface.
@@ -230,6 +241,8 @@ _CONFIGS_BY_CANONICAL: dict[str, QueryTypeConfig] = {
     "definition": DEFINITION_CONFIG,
     "exception": EXCEPTION_CONFIG,
     "obligation": OBLIGATION_CONFIG,
+    "environment": QueryTypeConfig(ce_weight=0.5, ce_head=30, hierarchy_weight=0.2, feature_weight=1.0),
+    "municipal": MUNICIPAL_CONFIG,
     "procedure": PROCEDURE_CONFIG,
     "authority": AUTHORITY_CONFIG,
     "prohibition": PROHIBITION_CONFIG,
@@ -503,6 +516,33 @@ _TYPE_PATTERNS: list[tuple[str, list[str]]] = [
             r"\bno\s+(?:evidence|record|document)",
         ],
     ),
+    # environment — EPA, Water Act, Air Act, Environment Protection Act
+    (
+        "environment",
+        [
+            r"\bEPA\b",
+            r"\bEnvironmental?\s+Protection\s+Act\b",
+            r"\bWater\s+Act\b",
+            r"\bAir\s+Act\b",
+            r"\bEnvironment\s+Act\b",
+            r"\bEnvironment\s+Protection\s+Act\b",
+            r"\bpollution\b",
+            r"\bwater\s+pollution\b",
+            r"\bair\s+pollution\b",
+            r"\bemission\b",
+            r"\bdischarge\b",
+            r"\bhazardous\s+waste\b",
+            r"\btoxic\b",
+        ],
+    ),
+    # municipality — KMC, ULB, municipal commissioner, ward, civic body.
+    # Broadened beyond Kolkata-only signals so non-KMC municipal questions
+    # (e.g. other municipal corporations) are also captured.  ``corporation``
+    # was removed — it is too broad and fires on non-municipal bodies.
+    (
+        "municipal",
+        MUNICIPAL_PATTERNS_LEGAL,
+    ),
 ]
 
 #: Pattern labels are canonical ids; emitted strings are the registry surfaces.
@@ -587,6 +627,7 @@ __all__ = [
     "EXCEPTION_CONFIG",
     "INSUFFICIENT_EVIDENCE_CONFIG",
     "LEGAL_QUERY_TYPES",
+    "MUNICIPAL_CONFIG",
     "OBLIGATION_CONFIG",
     "OFFENCE_CONFIG",
     "PENALTY_CONFIG",

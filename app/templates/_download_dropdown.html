@@ -1,0 +1,21 @@
+{% macro download_dropdown(docx_url, adoc_url, label, docx_title, adoc_title) -%}
+<div class="download-dropdown">
+    <details class="dropdown-trigger">
+        <summary class="btn btn-secondary btn-sm" aria-label="Download {{ label }}">
+            <i class="fa-solid fa-download"></i> {{ label }}
+        </summary>
+        <ul class="dropdown-menu">
+            <li>
+                <a href="{{ docx_url }}" class="dropdown-item" title="{{ docx_title }}">
+                    <i class="fa-solid fa-file-word"></i> Word (.docx)
+                </a>
+            </li>
+            <li>
+                <a href="{{ adoc_url }}" class="dropdown-item" title="{{ adoc_title }}">
+                    <i class="fa-solid fa-file-powerline"></i> AsciiDoc (.adoc)
+                </a>
+            </li>
+        </ul>
+    </details>
+</div>
+{%- endmacro %}
