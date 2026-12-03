@@ -910,7 +910,7 @@ inspection.inspection_code }}{% endblock %} {% block content %}
 {% endblock %} {% block extra_css %} {{ super() }}
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/quill/quill.snow.css') }}" />
 {% endblock %} {% block extra_js %}
-<script src="{{ url_for('static', filename='vendor/quill/quill.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/quill/quill.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/task_status.js') }}"></script>
 <script>
         // ===================================================================

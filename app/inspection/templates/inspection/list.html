@@ -266,40 +266,56 @@ block content %}
 </div>
 {% endblock %} {% block extra_js %}
 <script>
-    // Fetch photo counts for all inspection badges using InspectionPhoto (via adjudication_id)
+    // Fetch photo counts for all inspection badges in ONE request (was N+1).
     document.addEventListener("DOMContentLoaded", function () {
         const badges = document.querySelectorAll(".photo-badge");
+        const ids = [];
         badges.forEach(function (badge) {
             const adjId = badge.dataset.adjudicationId;
-            if (!adjId) {
-                badge.classList.add("no-photos");
-                return;
-            }
+            if (adjId) ids.push(adjId);
+            else badge.classList.add("no-photos");
+        });
+        if (!ids.length) return;
 
-            fetch("/inspection/" + adjId + "/photos")
-                .then(function (r) {
-                    return r.json();
-                })
-                .then(function (photos) {
-                    var count = photos ? photos.length : 0;
-                    var countSpan = badge.querySelector(".photo-badge-count");
-                    countSpan.textContent = count;
+        fetch("/inspection/photos/counts?ids=" + ids.join(","))
+            .then(function (r) {
+                return r.json();
+            })
+            .then(function (data) {
+                const counts = data.counts || {};
+                badges.forEach(function (badge) {
+                    const adjId = badge.dataset.adjudicationId;
+                    const count = (adjId && counts[adjId]) || 0;
+                    badge.querySelector(".photo-badge-count").textContent = count;
                     if (count > 0) {
                         badge.classList.add("has-photos");
                         badge.dataset.photoCount = count;
-                        badge.dataset.photos = JSON.stringify(photos);
                         badge.style.cursor = "pointer";
                         badge.title = count + " photo(s) — click to view";
                         badge.addEventListener("click", function (e) {
                             e.preventDefault();
-                            showPhotoPopover(JSON.parse(this.dataset.photos), this);
+                            // Lazy: fetch this adjudication's photos only on click.
+                            fetch("/inspection/" + adjId + "/photos")
+                                .then(function (r) {
+                                    return r.json();
+                                })
+                                .then(function (data) {
+                                    showPhotoPopover(data.items || [], badge);
+                                })
+                                .catch(function () {
+                                    showPhotoPopover([], badge);
+                                });
                         });
+                    } else {
+                        badge.classList.add("no-photos");
                     }
-                })
-                .catch(function () {
+                });
+            })
+            .catch(function () {
+                badges.forEach(function (badge) {
                     badge.classList.add("no-photos");
                 });
-        });
+            });
     });
 
     // Click-to-view thumbnail popover

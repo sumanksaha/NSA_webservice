@@ -169,6 +169,20 @@ def list_adjudication_photos(adjudication_id):
     return jsonify(paginated)
 
 
+@inspection_bp.route("/photos/counts", methods=["GET"])
+def photo_counts():
+    """Photo counts for many adjudications in one request (badges).
+
+    ``GET /inspection/photos/counts?ids=1,2,3`` → ``{"counts": {"1": 2, "3": 5}}``.
+    Replaces the per-row ``/photos`` calls the list/history/open-issues badges
+    used to fire (N+1). Ids without photos are omitted (treat as zero).
+    """
+    raw = request.args.get("ids", "")
+    ids = [part for part in (p.strip() for p in raw.split(",")) if part.isdigit()]
+    counts = _photo_service.counts_for_adjudications(ids)
+    return jsonify({"counts": {str(k): v for k, v in counts.items()}})
+
+
 # --------------------------------------------------------------------------- #
 # Probabilistic violation assessment (ADR-0011)
 #

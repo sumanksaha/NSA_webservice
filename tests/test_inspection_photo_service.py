@@ -213,3 +213,56 @@ class TestSaveResultAndPhotoInfoDataclasses:
         assert info.id == "test-id"
         assert info.caption is None
         assert info.uploaded_at is None
+
+
+class TestCountsForAdjudications:
+    """counts_for_adjudications groups photo counts in one query (badges)."""
+
+    def _add_photo(self, adjudication_id, evidence_id):
+        from app.extensions import db
+        from app.models import Evidence
+
+        db.session.add(
+            Evidence(
+                id=evidence_id,
+                adjudication_id=adjudication_id,
+                evidence_type="photo",
+                filepath=f"/photos/{evidence_id}.webp",
+                filename=f"{evidence_id}.webp",
+            )
+        )
+
+    def test_counts_grouped_by_adjudication(self, service, inspection):
+        from app.extensions import db
+        from app.models import Evidence
+
+        _, adj = inspection
+        self._add_photo(adj.id, "p1")
+        self._add_photo(adj.id, "p2")
+        # A non-photo row must not be counted.
+        db.session.add(
+            Evidence(
+                id="doc1",
+                adjudication_id=adj.id,
+                evidence_type="document",
+                filepath="/docs/doc1.pdf",
+                filename="doc1.pdf",
+            )
+        )
+        db.session.commit()
+
+        counts = service.counts_for_adjudications([adj.id])
+        assert counts == {adj.id: 2}
+
+    def test_absent_ids_omitted(self, service, inspection):
+        _, adj = inspection
+        self._add_photo(adj.id, "p1")
+        from app.extensions import db
+
+        db.session.commit()
+
+        counts = service.counts_for_adjudications([adj.id, 999999])
+        assert counts == {adj.id: 1}
+
+    def test_empty_input_returns_empty(self, service):
+        assert service.counts_for_adjudications([]) == {}

@@ -121,7 +121,7 @@ content %}
                         {% else %} - {% endif %}
                     </td>
                     <td>
-                        <span class="photo-badge" data-inspection-id="{{ inspection.id }}">
+                        <span class="photo-badge" data-inspection-id="{{ inspection.id }}" data-adjudication-id="{{ inspection.adjudication_id or '' }}">
                             <i class="fa-solid fa-camera"></i>
                             <span class="photo-badge-count">0</span>
                         </span>
@@ -182,31 +182,35 @@ content %}
 </div>
 {% endblock %} {% block extra_js %}
 <script>
-    // Fetch photo counts for all inspection badges on page load
+    // Fetch photo counts for all badges in ONE request (was N+1).
     document.addEventListener("DOMContentLoaded", function () {
         const badges = document.querySelectorAll(".photo-badge");
+        const ids = [];
         badges.forEach(function (badge) {
-            const inspectionId = badge.dataset.inspectionId;
-            if (inspectionId) {
-                fetch("/inspection/" + inspectionId + "/photos")
-                    .then(function (response) {
-                        return response.json();
-                    })
-                    .then(function (photos) {
-                        const count = photos ? photos.length : 0;
-                        const countSpan = badge.querySelector(".photo-badge-count");
-                        countSpan.textContent = count;
-                        if (count > 0) {
-                            badge.classList.add("has-photos");
-                        } else {
-                            badge.classList.add("no-photos");
-                        }
-                    })
-                    .catch(function () {
-                        badge.classList.add("no-photos");
-                    });
-            }
+            const adjId = badge.dataset.adjudicationId;
+            if (adjId) ids.push(adjId);
+            else badge.classList.add("no-photos");
         });
+        if (!ids.length) return;
+
+        fetch("/inspection/photos/counts?ids=" + ids.join(","))
+            .then(function (r) {
+                return r.json();
+            })
+            .then(function (data) {
+                const counts = data.counts || {};
+                badges.forEach(function (badge) {
+                    const adjId = badge.dataset.adjudicationId;
+                    const count = (adjId && counts[adjId]) || 0;
+                    badge.querySelector(".photo-badge-count").textContent = count;
+                    badge.classList.add(count > 0 ? "has-photos" : "no-photos");
+                });
+            })
+            .catch(function () {
+                badges.forEach(function (badge) {
+                    badge.classList.add("no-photos");
+                });
+            });
     });
 
     // Sort table by clicking headers

@@ -490,6 +490,28 @@ class InspectionPhotoService:
             raise RuntimeError("Database error") from None
         return True
 
+    def counts_for_adjudications(self, adjudication_ids: list[int]) -> dict[int, int]:
+        """Return ``{adjudication_id: photo_count}`` for the given ids in one query.
+
+        Backs the list/history/open-issues photo badges: a single grouped query
+        replaces one ``/photos`` request per row (N+1). Ids that are missing or
+        have no photos are simply absent from the result (callers treat absent
+        as zero).
+        """
+        from app.models import Evidence
+
+        ids = [int(i) for i in adjudication_ids if i is not None and str(i).strip() != ""]
+        if not ids:
+            return {}
+
+        rows = (
+            db.session.query(Evidence.adjudication_id, db.func.count(Evidence.id))
+            .filter(Evidence.evidence_type == "photo", Evidence.adjudication_id.in_(ids))
+            .group_by(Evidence.adjudication_id)
+            .all()
+        )
+        return {adj_id: count for adj_id, count in rows if adj_id is not None}
+
     def list_for_inspection(self, inspection_id: int) -> list[PhotoInfo]:
         """List all photo evidence records for an inspection."""
         from app.models import Evidence, Inspection
