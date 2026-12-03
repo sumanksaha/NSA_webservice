@@ -189,7 +189,7 @@
 
         {% block extra_css %}{% endblock %}
     </head>
-    <body>
+    <body class="{% if current_user.is_authenticated %}has-tabbar{% endif %}">
         <header>
             <div class="nav-container nav-container--desktop">
                 <a href="/" class="logo">
@@ -382,6 +382,37 @@
 
         <div class="nav-overlay" id="navOverlay"></div>
 
+        {% if current_user.is_authenticated %}
+        <!-- PWA mobile bottom tab bar (mobile only; visibility in theme.css) -->
+        <nav class="tabbar" id="tabbar" aria-label="Primary">
+            <a
+                href="{{ url_for('case_file_generator.index') }}"
+                class="tabbar__item {% if request.blueprint == 'case_file_generator' %}active{% endif %}"
+            >
+                <i class="fa-solid fa-folder-open"></i>
+                <span>Adjudication</span>
+            </a>
+            <a
+                href="{{ url_for('inspection.samples_list') }}"
+                class="tabbar__item {% if request.endpoint == 'inspection.samples_list' %}active{% endif %}"
+            >
+                <i class="fa-solid fa-vial"></i>
+                <span>Samples</span>
+            </a>
+            <a
+                href="{{ url_for('inspection.index') }}"
+                class="tabbar__item {% if request.blueprint == 'inspection' and request.endpoint != 'inspection.samples_list' %}active{% endif %}"
+            >
+                <i class="fa-solid fa-magnifying-glass-chart"></i>
+                <span>Inspection</span>
+            </a>
+            <button type="button" class="tabbar__item" id="tabbarMore" aria-haspopup="true">
+                <i class="fa-solid fa-ellipsis-vertical"></i>
+                <span>More</span>
+            </button>
+        </nav>
+        {% endif %}
+
         <main class="layout-container">
             {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %}
             <div class="flash-messages">
@@ -457,13 +488,18 @@
                 var toggle = document.getElementById("navToggle");
                 var navList = document.getElementById("navList");
                 var overlay = document.getElementById("navOverlay");
+                var tabbarMore = document.getElementById("tabbarMore");
+                var moreDetails = document.querySelector(".nav-more details");
 
                 function toggleNav(open) {
                     var isOpening =
                         typeof open === "boolean" ? open : !navList.classList.contains("show");
                     navList.classList.toggle("show", isOpening);
                     overlay.classList.toggle("show", isOpening);
+                    document.body.classList.toggle("nav-open", isOpening);
                     toggle.setAttribute("aria-expanded", isOpening);
+                    // Reveal the flattened Options list in the mobile sheet.
+                    if (moreDetails && isOpening) moreDetails.setAttribute("open", "");
                 }
 
                 toggle.addEventListener("click", function (e) {
@@ -473,6 +509,25 @@
 
                 overlay.addEventListener("click", function () {
                     toggleNav(false);
+                });
+
+                // Bottom tab bar "More" opens the same drawer.
+                if (tabbarMore) {
+                    tabbarMore.addEventListener("click", function () {
+                        toggleNav(true);
+                    });
+                }
+
+                // Close the drawer after tapping any link inside it (mobile nav).
+                navList.addEventListener("click", function (e) {
+                    if (e.target.closest("a")) toggleNav(false);
+                });
+
+                // Close on Escape.
+                document.addEventListener("keydown", function (e) {
+                    if (e.key === "Escape" && navList.classList.contains("show")) {
+                        toggleNav(false);
+                    }
                 });
 
                 // Close nav on resize if desktop

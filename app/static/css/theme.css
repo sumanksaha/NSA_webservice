@@ -2367,3 +2367,130 @@ html {
     padding: 0.875rem;
     font-size: 1.0625rem;
 }
+
+/* =============================================================================
+   PWA MOBILE MENU — bottom tab bar + drawer polish
+   (safe-area insets, 44px touch targets, scroll-lock, reduced-motion)
+   ============================================================================= */
+
+/* Bottom tab bar is desktop-hidden; the mobile media query below reveals it. */
+.tabbar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    /* Respect the notch / status bar in standalone PWA mode. */
+    header {
+        padding-top: env(safe-area-inset-top);
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+    }
+
+    /* Comfortable 44px touch targets inside the sheet. */
+    .nav-tabs.show .nav-link,
+    .nav-tabs.show .nav-more__list .nav-link {
+        min-height: 44px;
+        align-items: center;
+    }
+
+    /* Mobile menu = thumb-reachable bottom sheet (PWA pattern), not a top drop. */
+    .nav-tabs.show {
+        position: fixed;
+        top: auto;
+        bottom: calc(4.25rem + env(safe-area-inset-bottom));
+        left: 0.5rem;
+        right: 0.5rem;
+        max-height: calc(72vh - env(safe-area-inset-top));
+        padding: 0.5rem;
+        padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    /* Flatten: hide the "Options" summary so every item is one tap away. */
+    .nav-tabs.show .nav-more details > .nav-link--more {
+        display: none;
+    }
+
+    .nav-tabs.show .nav-more,
+    .nav-tabs.show .nav-more__list {
+        display: flex !important;
+        flex-direction: column;
+        width: 100%;
+        position: static;
+        margin: 0;
+        padding: 0;
+        border: none;
+        box-shadow: none;
+        max-height: none;
+        overflow: visible;
+    }
+
+    .nav-tabs.show .nav-more__list .nav-link {
+        width: 100%;
+    }
+
+    /* Lock background scroll while the sheet is open. */
+    body.nav-open {
+        overflow: hidden;
+    }
+
+    /* Fixed bottom tab bar (native-app style primary navigation). */
+    .tabbar {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 90;
+        background: var(--bg-card);
+        border-top: 1px solid var(--border);
+        padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+        box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .tabbar__item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        min-height: 48px;
+        padding: 4px 2px;
+        color: var(--text-muted);
+        font-size: 0.625rem;
+        line-height: 1.1;
+        text-align: center;
+        text-decoration: none;
+        background: none;
+        border: none;
+        cursor: pointer;
+    }
+
+    .tabbar__item i {
+        font-size: 1.125rem;
+    }
+
+    .tabbar__item.active {
+        color: var(--accent-primary);
+    }
+
+    /* Keep page content and footer clear of the fixed tab bar. */
+    body.has-tabbar .layout-container {
+        padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+
+    body.has-tabbar footer {
+        padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+    .nav-toggle .bar,
+    .nav-tabs,
+    .nav-more__list {
+        transition: none !important;
+    }
+}
