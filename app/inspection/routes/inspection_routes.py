@@ -762,11 +762,15 @@ def premises_search():
     Querying, address normalisation and road-alias handling belong to
     ``PremisesResolver`` (app/services/premises_resolver.py) — this route only
     renders results and echoes the selected identifiers back.
+
+    Supports optional `return_to` parameter to redirect back to the inspection
+    form with selected FBO data pre-filled.
     """
     from app.services import premises_resolver
 
     query = (request.args.get("q") or request.form.get("q") or "").strip()
     selected = request.form.getlist("selected")
+    return_to = request.args.get("return_to") or request.form.get("return_to")
     results: list = []
     checklist = None
 
@@ -794,6 +798,37 @@ def premises_search():
             "items": CHECKLIST_FIELDS,
             "source_tables": sorted({r.source_table for r in results if r.fssai_number in accepted}),
         }
+
+        # If return_to is set and we have accepted premises, redirect back with FBO data
+        # Validate return_to against allowed internal routes to prevent open redirect
+        if return_to and accepted:
+            # Allowed return routes - only internal inspection routes
+            allowed_return_routes = {
+                "inspection.index": url_for("inspection.index"),
+                "inspection.create_inspection": url_for("inspection.create_inspection"),
+            }
+            # Also allow edit_inspection with an ID if provided
+            edit_id = request.args.get("edit_inspection_id") or request.form.get("edit_inspection_id")
+            if edit_id and edit_id.isdigit():
+                allowed_return_routes["inspection.edit_inspection"] = url_for("inspection.edit_inspection", inspection_id=int(edit_id))
+
+            if return_to in allowed_return_routes:
+                # Get the first selected premise details
+                selected_premise = next((r for r in results if r.fssai_number == accepted[0]), None)
+                if selected_premise:
+                    # Build redirect URL with FBO data
+                    from urllib.parse import urlencode
+                    params = {
+                        "fssai_license": selected_premise.fssai_number,
+                        "fbo_name": selected_premise.company_name or "",
+                        "fbo_address": selected_premise.full_address or "",
+                        "fbo_type": getattr(selected_premise, "premises_type", None) or "",
+                    }
+                    # Remove empty params
+                    params = {k: v for k, v in params.items() if v}
+                    redirect_url = f"{allowed_return_routes[return_to]}?{urlencode(params)}"
+                    return redirect(redirect_url)
+            # If return_to is not in allowed routes, ignore it and render template normally
 
     return render_template(
         "inspection/premises_search.html",

@@ -253,6 +253,9 @@ block content %}
         <a href="{{ url_for('inspection.index') }}" class="btn btn-primary">
             <i class="fa-solid fa-plus"></i> Add New Inspection
         </a>
+        <a href="{{ url_for('inspection.daily_report') }}" class="btn btn-success">
+            <i class="fa-solid fa-file-lines"></i> Daily Report
+        </a>
         <a href="{{ url_for('inspection.open_issues') }}" class="btn btn-secondary">
             <i class="fa-solid fa-clock"></i> Open Issues
         </a>
@@ -372,23 +375,8 @@ block content %}
         });
     }
 
-    // Sort table by clicking headers
-    function sortTable(column) {
-        let sortBy = column;
-        let sortOrder = "asc";
-
-        const urlParams = new URLSearchParams(window.location.search);
-        const currentSortBy = urlParams.get("sort_by") || "inspection_date";
-        const currentSortOrder = urlParams.get("sort_order") || "desc";
-
-        if (currentSortBy === column) {
-            sortOrder = currentSortOrder === "asc" ? "desc" : "asc";
-        }
-
-        urlParams.set("sort_by", sortBy);
-        urlParams.set("sort_order", sortOrder);
-        window.location.search = urlParams.toString();
-    }
+    // Sort table by clicking headers - uses shared inspection_shared.js
+    // function sortTable(column) { ... }  // Now in /static/js/inspection_shared.js
 
     function confirmDelete(inspectionId) {
         if (

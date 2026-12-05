@@ -303,64 +303,15 @@ inspection.inspection_code }}{% endblock %} {% block content %}
     {% endif %} {% endif %}
 
     <!-- Checklist Quick-Edit Modal -->
-    <div
-        id="checklistModal"
-        style="
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 1000;
-            background: rgba(0, 0, 0, 0.4);
-            align-items: center;
-            justify-content: center;
-        "
-    >
-        <div
-            style="
-                background: var(--bg-card, #fff);
-                border-radius: var(--radius, 8px);
-                padding: 1.5rem;
-                max-width: 640px;
-                width: 90%;
-                max-height: 80vh;
-                overflow-y: auto;
-                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-            "
-        >
-            <div
-                style="
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 1rem;
-                "
-            >
-                <h3 style="margin: 0">
-                    <i class="fa-solid fa-clipboard-check"></i> Edit Checklist
-                </h3>
-                <button
-                    type="button"
-                    onclick="closeChecklistModal()"
-                    style="
-                        border: none;
-                        background: none;
-                        font-size: 1.4rem;
-                        cursor: pointer;
-                        color: var(--text-muted, #888);
-                    "
-                >
-                    &times;
-                </button>
+    <div id="checklistModal" class="checklist-modal">
+        <div class="checklist-modal__content">
+            <div class="checklist-modal__header">
+                <h3><i class="fa-solid fa-clipboard-check"></i> Edit Checklist</h3>
+                <button type="button" onclick="closeChecklistModal()" class="checklist-modal__close">&times;</button>
             </div>
 
             <form id="checklistEditForm">
-                <div
-                    style="
-                        display: grid;
-                        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-                        gap: 0.75rem;
-                    "
-                >
+                <div class="checklist-modal__grid">
                     {% set modal_items = [ ('clean_premise', 'Clean Premises'),
                     ('refrigerator_clean', 'Refrigerator Clean'), ('proper_attire', 'Proper
                     Attire'), ('proper_covered_utensil', 'Covered Utensils'), ('date_tag', 'Date
@@ -369,58 +320,29 @@ inspection.inspection_code }}{% endblock %} {% block content %}
                     Display'), ('artificial_colour', 'Artificial Colours'), ('Expired_item',
                     'Expired Items'), ('Pest_report', 'Pest Control Report'), ('Water_report',
                     'Water Test Report'), ] %} {% for field, label in modal_items %}
-                    <div
-                        style="
-                            padding: 0.5rem;
-                            border: 1px solid var(--border, #ddd);
-                            border-radius: var(--radius, 6px);
-                        "
-                    >
-                        <label
-                            style="
-                                font-weight: 600;
-                                font-size: 0.875rem;
-                                display: block;
-                                margin-bottom: 0.25rem;
-                            "
-                            >{{ label }}</label
-                        >
-                        <select
-                            name="{{ field }}"
-                            style="
-                                width: 100%;
-                                padding: 0.4rem;
-                                border: 1px solid var(--border, #ddd);
-                                border-radius: 4px;
-                                font-size: 0.875rem;
-                            "
-                        >
-                            <option value="">-- Select --</option>
-                            <option
-                                value="yes"
-                                {% if checklist.get(field) == "yes" %}selected{% endif %}
-                            >
-                                Yes
-                            </option>
-                            <option
-                                value="no"
-                                {% if checklist.get(field) == "no" %}selected{% endif %}
-                            >
-                                No
-                            </option>
-                        </select>
+                    <div class="checklist-modal__item">
+                        <label>{{ label }}
+                            <select name="{{ field }}">
+                                <option value="">-- Select --</option>
+                                <option
+                                    value="yes"
+                                    {% if checklist.get(field) == "yes" %}selected{% endif %}
+                                >
+                                    Yes
+                                </option>
+                                <option
+                                    value="no"
+                                    {% if checklist.get(field) == "no" %}selected{% endif %}
+                                >
+                                    No
+                                </option>
+                            </select>
+                        </label>
                     </div>
                     {% endfor %}
                 </div>
 
-                <div
-                    style="
-                        display: flex;
-                        gap: 0.5rem;
-                        margin-top: 1.25rem;
-                        justify-content: flex-end;
-                    "
-                >
+                <div class="checklist-modal__actions">
                     <button type="button" onclick="closeChecklistModal()" class="btn btn-secondary">
                         Cancel
                     </button>
@@ -1450,11 +1372,11 @@ inspection.inspection_code }}{% endblock %} {% block content %}
         var FBO_NAME = '{{ inspection.fbo_name or "" }}';
 
         function openChecklistModal() {
-            document.getElementById('checklistModal').style.display = 'flex';
+            document.getElementById('checklistModal').classList.add('open');
         }
 
         function closeChecklistModal() {
-            document.getElementById('checklistModal').style.display = 'none';
+            document.getElementById('checklistModal').classList.remove('open');
         }
 
         // Close modal on backdrop click

@@ -1,4 +1,4 @@
-"""Derived-state views: open issues, pending action, history, and dismissal."""
+"""Derived-state views: open issues, pending action, history, dismissal, and daily report."""
 
 from datetime import UTC, date, datetime
 
@@ -9,6 +9,24 @@ from app.inspection import inspection_bp
 from app.inspection.routes.inspection_routes import _apply_inspection_sorting
 from app.models import Adjudication, Inspection, Sample
 from app.utils.fso_data import get_all_fso_names
+from app.utils.filters import parse_date
+import json
+
+# Shared checklist labels to avoid duplication between daily_report and detail template
+CHECKLIST_LABELS = {
+    'clean_premise': 'Clean Premises',
+    'refrigerator_clean': 'Refrigerator Clean',
+    'proper_attire': 'Proper Attire',
+    'proper_covered_utensil': 'Covered Utensils',
+    'date_tag': 'Date Tagging',
+    'veg_nonveg_separation': 'Veg/Non-Veg Separation',
+    'food_segregation': 'Food Segregation',
+    'license_display': 'License Display',
+    'artificial_colour': 'Artificial Colours',
+    'Expired_item': 'Expired Items',
+    'Pest_report': 'Pest Control Report',
+    'Water_report': 'Water Test Report',
+}
 
 
 @inspection_bp.route("/open")
@@ -121,6 +139,97 @@ def history():
         filter_fso=filter_fso,
         filter_type=filter_type,
         view_type="history",
+    )
+
+
+@inspection_bp.route("/daily-report")
+def daily_report():
+    """Daily Report view: inspections for a specific date with violations and actions."""
+    from app.models import FSO
+
+    report_date = request.args.get("report_date")
+    if not report_date:
+        # Default to today
+        report_date = date.today().isoformat()
+
+    sort_by = request.args.get("sort_by", "fso_name")
+    sort_order = request.args.get("sort_order", "asc")
+    filter_fso = request.args.get("fso_name")
+    page = request.args.get("page", 1, type=int)
+    per_page = request.args.get("per_page", 50, type=int)
+
+    # Parse the date
+    parsed_date = parse_date(report_date)
+    if not parsed_date:
+        parsed_date = date.today()
+
+    # Calculate end of day for the date range query
+    from datetime import timedelta
+    end_date = parsed_date + timedelta(days=1)
+
+    # Query inspections for the specific date
+    query = Inspection.query.join(FSO, Inspection.fso_name == FSO.fso_name).filter(
+        Inspection.inspection_date >= parsed_date,
+        Inspection.inspection_date < end_date,
+    )
+
+    if filter_fso:
+        query = query.filter(Inspection.fso_name == filter_fso)
+
+    paginated = _apply_inspection_sorting(query, sort_by, sort_order).paginate(page=page, per_page=per_page, error_out=False)
+    inspections = paginated.items
+
+    # Build report data with violations and actions
+    report_data = []
+    for inspection in inspections:
+        # Parse checklist for violations
+        violations = []
+        if inspection.checklist_json:
+            try:
+                checklist = json.loads(inspection.checklist_json)
+                checklist_labels = CHECKLIST_LABELS
+                for field, value in checklist.items():
+                    if value == 'no' and field in checklist_labels:
+                        violations.append(checklist_labels[field])
+            except (ValueError, TypeError):
+                pass
+
+        # Determine action taken
+        action_taken = []
+        if inspection.notice_issued_at:
+            action_taken.append(f"Improvement Notice issued on {inspection.notice_issued_at.strftime('%d %b %Y')}")
+        if inspection.is_dismissed:
+            action_taken.append(f"Corrective measures implemented on {inspection.dismissed_at.strftime('%d %b %Y') if inspection.dismissed_at else 'N/A'}")
+        if inspection.adjudication_id:
+            action_taken.append(f"Adjudication linked (ID: {inspection.adjudication_id})")
+        if inspection.sample_collected:
+            action_taken.append(f"Sample collected ({inspection.sample_code})")
+        if not action_taken:
+            action_taken.append("No action taken yet")
+
+        # Use FSSAI license if available, else CE license
+        license_no = inspection.fssai_license or inspection.ce_license_no or "N/A"
+
+        report_data.append({
+            "fso_name": inspection.fso_name,
+            "fbo_name": inspection.fbo_name or "N/A",
+            "license_no": license_no,
+            "address": inspection.fbo_address or "N/A",
+            "violations": ", ".join(violations) if violations else "No violations",
+            "action_taken": "; ".join(action_taken),
+            "inspection_code": inspection.inspection_code,
+            "inspection_date": inspection.inspection_date.strftime('%d %b %Y') if inspection.inspection_date else "N/A",
+        })
+
+    return render_template(
+        "inspection/daily_report.html",
+        report_data=report_data,
+        report_date=report_date,
+        fso_names=get_all_fso_names(),
+        filter_fso=filter_fso,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        pagination=paginated,
     )
 
 

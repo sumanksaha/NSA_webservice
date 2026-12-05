@@ -2,8 +2,13 @@
 {% block title %}Search Premises{% endblock %}
 {% block content %}
 <div class="card">
-    <div class="card-header">
+    <div class="card-header flex-between--wrap">
         <h2><i class="fa-solid fa-search"></i> Search Premises</h2>
+        {% if return_to %}
+        <a href="{{ return_to }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left"></i> Back to Inspection
+        </a>
+        {% endif %}
     </div>
 
     {% if error %}
@@ -14,6 +19,7 @@
     {% endif %}
 
     <form method="get" class="inspection-form" style="margin-bottom: 1rem;">
+        <input type="hidden" name="return_to" value="{{ return_to or '' }}">
         <div class="form-row">
             <div class="form-group">
                 <input type="text" name="q" id="search_q" class="form-input" placeholder="Enter premises name (e.g., devyani)" value="{{ query }}" style="width: auto;">
@@ -26,11 +32,12 @@
     <h3>Results ({{ results|length }} found)</h3>
     <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="return_to" value="{{ return_to or '' }}">
         <div class="checklist-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0.75rem;">
             {% for r in results %}
             <div style="border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem; background: var(--bg-subtle);">
-                <label style="display: flex; align-items: flex-start; gap: 0.5rem;">
-                    <input type="checkbox" name="selected" value="{{ r.fssai_number }}" {% if r.fssai_number in (checklist.premises if checklist else []) %}checked{% endif %}>
+                <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer;">
+                    <input type="radio" name="selected" value="{{ r.fssai_number }}" {% if r.fssai_number in (checklist.premises if checklist else []) %}checked{% endif %}>
                     <span>
                         <strong>{{ r.company_name or "(name not recorded)" }}</strong>
                         <br><small class="text--secondary">{{ r.full_address or "" }}</small>
@@ -42,8 +49,12 @@
             {% endfor %}
         </div>
         <div style="margin-top: 1rem;">
+            {% if return_to %}
+            <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Select & Return to Inspection</button>
+            {% else %}
             <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Generate Checklist</button>
-            <a href="{{ url_for('inspection.index') }}" class="btn btn-secondary">Cancel</a>
+            {% endif %}
+            <a href="{{ return_to or url_for('inspection.index') }}" class="btn btn-secondary">Cancel</a>
         </div>
     </form>
     {% elif query %}

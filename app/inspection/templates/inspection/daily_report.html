@@ -1,0 +1,134 @@
+{% extends "inspection/base_inspection.html" %} {% block title %}Daily Inspection Report{% endblock %} {% block content %}
+<div class="card">
+    <div class="card-header flex-between--wrap">
+        <h2><i class="fa-solid fa-file-lines"></i> Daily Inspection Report</h2>
+        <form method="get" action="{{ url_for('inspection.daily_report') }}" class="form-row form-row--3" style="margin: 0; gap: 1rem;">
+            <div class="form-group">
+                <label for="report_date" class="form-label">Report Date</label>
+                <input type="date" id="report_date" name="report_date" class="form-input" value="{{ report_date }}">
+            </div>
+            <div class="form-group">
+                <label for="filter_fso" class="form-label">Filter by FSO</label>
+                <select id="filter_fso" name="fso_name" class="form-select">
+                    <option value="">-- All FSOs --</option>
+                    {% for fso in fso_names %}
+                    <option value="{{ fso }}" {% if filter_fso == fso %}selected{% endif %}>{{ fso }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group" style="align-self: flex-end;">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-filter"></i> Generate Report
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="info-box info-box--info" style="margin-bottom: 1rem;">
+        <i class="fa-solid fa-calendar-day"></i>
+        <strong>Report Date:</strong> {{ report_date | e }} | <strong>Total Inspections:</strong> {{ pagination.total }}
+    </div>
+
+    {% if report_data %}
+    <div class="table-container">
+        <table class="data-table daily-report-table">
+            <thead>
+                <tr>
+                    <th onclick="dailyReportSort('fso_name')">
+                        Name of the FSO {% if sort_by == 'fso_name' %} {% if sort_order == 'asc' %}
+                        <i class="fa-solid fa-sort-up"></i>
+                        {% else %}
+                        <i class="fa-solid fa-sort-down"></i>
+                        {% endif %} {% endif %}
+                    </th>
+                    <th>Name of the FBO</th>
+                    <th>License NO</th>
+                    <th>Address</th>
+                    <th>Violations Identified</th>
+                    <th>Action Taken</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in report_data %}
+                <tr>
+                    <td>{{ item.fso_name }}</td>
+                    <td>{{ item.fbo_name }}</td>
+                    <td>{{ item.license_no }}</td>
+                    <td>{{ item.address }}</td>
+                    <td>{{ item.violations }}</td>
+                    <td>{{ item.action_taken }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if pagination.pages > 1 %}
+    <div class="pagination">
+        {% if pagination.has_prev %}
+        <a
+            href="{{ url_for('inspection.daily_report', page=pagination.prev_num, sort_by=sort_by, sort_order=sort_order, fso_name=filter_fso, report_date=report_date) }}"
+            class="btn btn-secondary btn-sm"
+        >
+            <i class="fa-solid fa-chevron-left"></i> Previous
+        </a>
+        {% endif %} {% for page_num in pagination.iter_pages() %} {% if page_num %}
+        <a
+            href="{{ url_for('inspection.daily_report', page=page_num, sort_by=sort_by, sort_order=sort_order, fso_name=filter_fso, report_date=report_date) }}"
+            class="btn btn-secondary btn-sm {% if page_num == pagination.page %}active{% endif %}"
+            >{{ page_num }}</a
+        >
+        {% else %}
+        <span class="btn btn-secondary btn-sm">…</span>
+        {% endif %} {% endfor %} {% if pagination.has_next %}
+        <a
+            href="{{ url_for('inspection.daily_report', page=pagination.next_num, sort_by=sort_by, sort_order=sort_order, fso_name=filter_fso, report_date=report_date) }}"
+            class="btn btn-secondary btn-sm"
+        >
+            Next <i class="fa-solid fa-chevron-right"></i>
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <p class="text--center mb--md">
+        Showing {{ report_data|length }} of {{ pagination.total }} inspections
+    </p>
+
+    <div class="flex-between--wrap mt--md">
+        <button type="button" class="btn btn-primary" onclick="window.print()">
+            <i class="fa-solid fa-print"></i> Print Report
+        </button>
+        <a href="{{ url_for('inspection.list_inspections') }}" class="btn btn-secondary">
+            <i class="fa-solid fa-arrow-left"></i> Back to List
+        </a>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="fa-solid fa-inbox"></i>
+        <p>No inspections found for {{ report_date | e }}</p>
+    </div>
+    <div class="flex-between--wrap mt--md">
+        <a href="{{ url_for('inspection.list_inspections') }}" class="btn btn-secondary">
+            <i class="fa-solid fa-arrow-left"></i> Back to List
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %} {% block extra_js %}
+{{ super() }}
+<script>
+    // Configure sortTable for daily report (defaults to fso_name/asc)
+    // Uses shared inspection_shared.js
+    document.addEventListener('DOMContentLoaded', function() {
+        window.dailyReportSort = function(column) {
+            sortTable(column, {
+                defaultSortBy: 'fso_name',
+                defaultSortOrder: 'asc',
+                preserveParams: ['report_date', 'fso_name']
+            });
+        };
+    });
+</script>
+{% endblock %}

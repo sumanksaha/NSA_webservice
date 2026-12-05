@@ -181,6 +181,7 @@ content %}
     </div>
 </div>
 {% endblock %} {% block extra_js %}
+{{ super() }}
 <script>
     // Fetch photo counts for all badges in ONE request (was N+1).
     document.addEventListener("DOMContentLoaded", function () {
@@ -212,23 +213,5 @@ content %}
                 });
             });
     });
-
-    // Sort table by clicking headers
-    function sortTable(column) {
-        let sortBy = column;
-        let sortOrder = "asc";
-
-        const urlParams = new URLSearchParams(window.location.search);
-        const currentSortBy = urlParams.get("sort_by") || "dismissed_at";
-        const currentSortOrder = urlParams.get("sort_order") || "desc";
-
-        if (currentSortBy === column) {
-            sortOrder = currentSortOrder === "asc" ? "desc" : "asc";
-        }
-
-        urlParams.set("sort_by", sortBy);
-        urlParams.set("sort_order", sortOrder);
-        window.location.search = urlParams.toString();
-    }
 </script>
 {% endblock %}

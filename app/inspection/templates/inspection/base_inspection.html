@@ -34,3 +34,8 @@
   }
 </style>
 {% endblock %}
+
+{% block extra_js %}
+{{ super() }}
+<script src="{{ url_for('static', filename='js/inspection_shared.js') }}"></script>
+{% endblock %}

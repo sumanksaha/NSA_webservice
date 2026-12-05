@@ -378,7 +378,7 @@ block content %}
             <h3><i class="fa-solid fa-building"></i> FBO Information</h3>
         </div>
 
-        <div class="form-row">
+        <div class="form-row form-row--2">
             <div class="form-group">
                 <label for="fssai_license" class="form-label"
                     >FSSAI License/Registration Number</label
@@ -395,17 +395,15 @@ block content %}
                         Lookup
                     </button>
                     <a
-                        href="{{ url_for('inspection.premises_search') }}"
+                        href="{{ url_for('inspection.premises_search', return_to=url_for('inspection.index')) }}"
                         class="btn btn-secondary"
                         title="Search premises by name"
                         >Search Premises</a
                     >
                 </div>
                 <div id="fssai_info" class="info-box" style="display: none"></div>
+                <div id="fssai_status" class="license-status" style="display: none; margin-top: 0.5rem;"></div>
             </div>
-        </div>
-
-        <div class="form-row">
             <div class="form-group">
                 <label for="ce_license_no" class="form-label">KMC CE License Number</label>
                 <div class="lookup-wrapper">
@@ -421,6 +419,7 @@ block content %}
                     </button>
                 </div>
                 <div id="ce_info" class="info-box" style="display: none"></div>
+                <div id="ce_status" class="license-status" style="display: none; margin-top: 0.5rem;"></div>
             </div>
         </div>
 
@@ -433,8 +432,11 @@ block content %}
                     name="fbo_name"
                     class="form-input"
                     placeholder="Auto-filled from license lookup (editable)"
+                />
+            </div>
+        </div>
 
-        <div class="form-row">
+        <div class="form-row form-row--2">
             <div class="form-group">
                 <label for="fbo_type" class="form-label">FBO Type (Premises Type)</label>
                 <select id="fbo_type" name="fbo_type" class="form-select">
@@ -444,9 +446,6 @@ block content %}
                     <option value="food vending establishment">Food Vending Establishment</option>
                 </select>
                 <small class="form-hint">Whether the FBO is a manufacturer, retailer, or food vending establishment.</small>
-            </div>
-        </div>
-                />
             </div>
         </div>
 
@@ -680,11 +679,13 @@ block content %}
         const fboNameInput = document.getElementById("fbo_name");
         const fboAddressInput = document.getElementById("fbo_address");
         const infoDiv = document.getElementById("fssai_info");
+        const statusDiv = document.getElementById("fssai_status");
 
         const fssaiNumber = fssaiInput.value.trim();
 
         if (!fssaiNumber) {
             infoDiv.style.display = "none";
+            statusDiv.style.display = "none";
             return;
         }
 
@@ -705,6 +706,7 @@ block content %}
                 infoDiv.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + data.error;
                 infoDiv.className = "info-box info-box--error";
                 fssaiSource = null;
+                statusDiv.style.display = "none";
             } else {
                 infoDiv.innerHTML =
                     '<i class="fa-solid fa-circle-check"></i> FSSAI found: ' +
@@ -719,6 +721,16 @@ block content %}
                     fboAddressInput.value = data.fbo_address || "";
                 }
 
+                // Show license validation status
+                const badge = document.createElement("span");
+                badge.className = "status-badge status-badge--success";
+                const icon = document.createElement("i");
+                icon.className = "fa-solid fa-shield-check";
+                badge.appendChild(icon);
+                badge.appendChild(document.createTextNode(" FSSAI License Validated"));
+                statusDiv.appendChild(badge);
+                statusDiv.style.display = "block";
+
                 checkConflict();
             }
         } catch (error) {
@@ -726,6 +738,7 @@ block content %}
                 '<i class="fa-solid fa-circle-exclamation"></i> Lookup failed: ' + error.message;
             infoDiv.className = "info-box info-box--error";
             fssaiSource = null;
+            statusDiv.style.display = "none";
         }
     }
 
@@ -735,11 +748,13 @@ block content %}
         const fboNameInput = document.getElementById("fbo_name");
         const fboAddressInput = document.getElementById("fbo_address");
         const infoDiv = document.getElementById("ce_info");
+        const statusDiv = document.getElementById("ce_status");
 
         const ceNumber = ceInput.value.trim();
 
         if (!ceNumber) {
             infoDiv.style.display = "none";
+            statusDiv.style.display = "none";
             return;
         }
 
@@ -760,6 +775,7 @@ block content %}
                 infoDiv.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + data.error;
                 infoDiv.className = "info-box info-box--error";
                 ceSource = null;
+                statusDiv.style.display = "none";
             } else {
                 const identity = data.identity || {};
                 const tradeName = identity.tradeName || "";
@@ -783,6 +799,16 @@ block content %}
                     fboAddressInput.value = address;
                 }
 
+                // Show license validation status
+                const badge = document.createElement("span");
+                badge.className = "status-badge status-badge--success";
+                const icon = document.createElement("i");
+                icon.className = "fa-solid fa-shield-check";
+                badge.appendChild(icon);
+                badge.appendChild(document.createTextNode(" KMC CE License Validated"));
+                statusDiv.appendChild(badge);
+                statusDiv.style.display = "block";
+
                 checkConflict();
             }
         } catch (error) {
@@ -790,6 +816,7 @@ block content %}
                 '<i class="fa-solid fa-circle-exclamation"></i> Lookup failed: ' + error.message;
             infoDiv.className = "info-box info-box--error";
             ceSource = null;
+            statusDiv.style.display = "none";
         }
     }
 
@@ -960,6 +987,44 @@ block content %}
         const today = new Date().toISOString().split("T")[0];
         document.getElementById("inspection_date").value = today;
         updateComplianceDeadline();
+
+        // Check for URL query parameters from premises search redirect
+        const urlParams = new URLSearchParams(window.location.search);
+        const fssaiLicense = urlParams.get("fssai_license");
+        const fboName = urlParams.get("fbo_name");
+        const fboAddress = urlParams.get("fbo_address");
+        const fboType = urlParams.get("fbo_type");
+
+        if (fssaiLicense) {
+            document.getElementById("fssai_license").value = fssaiLicense;
+            // Show license status
+            const statusDiv = document.getElementById("fssai_status");
+            if (statusDiv) {
+                // Create badge element safely using DOM APIs (no innerHTML)
+                const badge = document.createElement("span");
+                badge.className = "status-badge status-badge--success";
+                const icon = document.createElement("i");
+                icon.className = "fa-solid fa-shield-check";
+                badge.appendChild(icon);
+                badge.appendChild(document.createTextNode(" FSSAI License Selected"));
+                statusDiv.appendChild(badge);
+                statusDiv.style.display = "block";
+            }
+        }
+        if (fboName) {
+            document.getElementById("fbo_name").value = fboName;
+        }
+        if (fboAddress) {
+            document.getElementById("fbo_address").value = fboAddress;
+        }
+        if (fboType) {
+            document.getElementById("fbo_type").value = fboType;
+        }
+
+        // Clean up URL (remove query params after reading)
+        if (fssaiLicense || fboName || fboAddress || fboType) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
     });
 </script>
 {% endblock %}
