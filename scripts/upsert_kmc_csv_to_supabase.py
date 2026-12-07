@@ -143,7 +143,7 @@ def upsert_csv_to_db(engine, source: dict, batch_size: int = 5000) -> tuple[int,
         if csv_pks:
             print(f"  Cleaning up stale records (CSV has {len(csv_pks)} unique PKs)...")
             # Build a temporary table with CSV PKs for efficient DELETE
-            cursor.execute(f"CREATE TEMP TABLE temp_csv_pks (pk {source['pk']}) ON COMMIT DROP")
+            cursor.execute("CREATE TEMP TABLE temp_csv_pks (pk text) ON COMMIT DROP")
 
             # Insert PKs in batches
             pk_batch = []

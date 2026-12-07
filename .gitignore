@@ -465,6 +465,19 @@ piolium/tmp/
 !tests/fixtures/*.csv
 !.gitignore
 
+# Extracted data directory (generated CSV/JSON exports)
+extracted_data/
+
+# Temporary Python scripts created during data processing
+process_csv.py
+transform.py
+transform_no_filter.py
+transform_all.py
+transform_files.py
+do_transform.py
+verify_data.py
+upsert_impl.py
+
 # ---------------------------------------------------------------------------
 # AI Agent Tool Directories (do not commit working artifacts)
 # ---------------------------------------------------------------------------
