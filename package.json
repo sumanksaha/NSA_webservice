@@ -13,7 +13,7 @@
     "format:ts": "prettier --check app/static/ts/",
     "format:ts:write": "prettier --write app/static/ts/",
     "format": "npm run format:js && npm run format:ts",
-    "test:js": "node tests/js/test_search_snippet.js"
+    "test:js": "node tests/js/test_search_snippet.js && node tests/js/test_bulk_diary_toggle.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

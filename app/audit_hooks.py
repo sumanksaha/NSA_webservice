@@ -43,20 +43,43 @@ _EXCLUDED_COLUMNS = frozenset({
     "pdf_generated_at",  # same as above
 })
 
-# Defense-in-depth cap on the ``record_id`` identifier length, derived from
-# the ``record_audit.record_id`` column width so the guard can never cap below
-# a widened column. A composite-key identifier that exceeded the column would
-# otherwise raise ``StringDataRightTruncation`` on Postgres and roll back the
-# caller's whole transaction (the audit insert shares it); truncate as a last
-# resort so an audit bug can never again take down a business write. A length
-# of ``None`` (an unbounded ``String``) means no cap — ``s[:None]`` is a no-op.
-#
-# Caveat: this is the MODEL width, not the live column. After the widening
-# migration runs the two agree; in the (non-standard) window where new code
-# meets a not-yet-migrated VARCHAR(50) column the cap is 255 while the column
-# is 50, so the guard does not cover that gap — the fix is running the
-# migration, not shrinking the cap here.
 _MAX_RECORD_ID_LEN = RecordAudit.__table__.c.record_id.type.length
+_live_record_id_lengths: dict[int, int] = {}
+
+
+def _engine_for(bind):
+    """Return the SQLAlchemy engine behind a session bind/connection."""
+    if bind is None:
+        return None
+    if hasattr(bind, "get_engine"):
+        return bind.get_engine()
+    if hasattr(bind, "engine"):
+        return bind.engine
+    return bind
+
+
+def _record_id_limit(bind) -> int:
+    """Return the widest ``record_id`` the live column accepts.
+
+    The model declares ``VARCHAR(255)``, but a database that has not run the
+    ``widen_record_audit_record_id`` migration still has ``VARCHAR(50)``.
+    Capping at the live width keeps an over-long diary audit identifier from
+    rolling back the save on PostgreSQL (the old 500), while still allowing
+    full identifiers once the migration has run.
+    """
+    engine = _engine_for(bind)
+    if engine is None:
+        return _MAX_RECORD_ID_LEN
+    try:
+        cached = _live_record_id_lengths.get(engine)
+        if cached is None:
+            columns = sa_inspect(engine).get_columns("record_audit")
+            length = next((col["type"].length for col in columns if col["name"] == "record_id"), None)
+            cached = length or _MAX_RECORD_ID_LEN
+            _live_record_id_lengths[engine] = cached
+        return min(_MAX_RECORD_ID_LEN, cached)
+    except Exception:
+        return _MAX_RECORD_ID_LEN
 
 
 def _get_user_id():
@@ -84,24 +107,22 @@ def _get_user_agent():
         return None
 
 
-def _record_audit(action, record_type, record_id, changes=None):
+def _record_audit(action, record_type, record_id, changes=None, bind=None):
     """Insert a single ``RecordAudit`` row in the current session."""
-    # Defense-in-depth cap: truncate an over-long identifier rather than let
-    # the INSERT raise StringDataRightTruncation on Postgres and roll back the
-    # caller's whole transaction. Log loudly so a genuinely over-long
-    # identifier (a signal the composite-key format grew) is never silently
-    # mutated into something that looks like a real, distinct record.
+    # Cap at the live column width (model width when unknown) so a
+    # not-yet-migrated VARCHAR(50) column cannot roll back the save.
+    limit = _record_id_limit(bind)
     record_id = str(record_id)
-    if len(record_id) > _MAX_RECORD_ID_LEN:
+    if len(record_id) > limit:
         logger.warning(
             "Audit record_id truncated to %d chars (was %d) for %s/%s; "
-            "the identifier format may have outgrown the column.",
-            _MAX_RECORD_ID_LEN,
+            "run `flask db upgrade` to restore full identifiers.",
+            limit,
             len(record_id),
             record_type,
             action,
         )
-        record_id = record_id[:_MAX_RECORD_ID_LEN]
+        record_id = record_id[:limit]
     entry = RecordAudit(
         user_id=_get_user_id(),
         action=action,
@@ -218,22 +239,23 @@ def _after_flush(session: Session, _flush_context):
     audited_model_types = (Adjudication, Bill, CaseFile, WorkDiaryEntry)
 
     # Inserts
+    bind = session.get_bind()
     for target in session.new:
         if isinstance(target, audited_model_types):
             changes = _capture_insert(target)
-            _record_audit("create", type(target).__name__, _record_identifier(target), changes)
+            _record_audit("create", type(target).__name__, _record_identifier(target), changes, bind)
 
     # Updates
     for target in session.dirty:
         if isinstance(target, audited_model_types):
             changes = _capture_update(target)
             if changes:  # only log if something actually changed
-                _record_audit("update", type(target).__name__, _record_identifier(target), changes)
+                _record_audit("update", type(target).__name__, _record_identifier(target), changes, bind)
 
     # Deletes
     for target in session.deleted:
         if isinstance(target, audited_model_types):
-            _record_audit("delete", type(target).__name__, _record_identifier(target))
+            _record_audit("delete", type(target).__name__, _record_identifier(target), bind=bind)
 
 
 # ---------------------------------------------------------------------------
