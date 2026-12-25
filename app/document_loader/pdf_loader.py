@@ -98,8 +98,8 @@ class PDFLoader(BaseLoader):
             with fitz.open(str(self._path)) as doc:
                 for i in range(len(doc)):
                     page = doc[i]
-                    text = page.get_text() or ""
-                    text = self._clean_text(text)
+                    raw_text = page.get_text() or ""
+                    text = self._clean_text(str(raw_text))
                     text = self._truncate_page(text, self._max_page_chars)
                     pages.append(PageResult(page=i + 1, text=text))
             if pages:
