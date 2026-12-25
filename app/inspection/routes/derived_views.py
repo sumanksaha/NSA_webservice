@@ -8,6 +8,7 @@ from app.extensions import db
 from app.inspection import inspection_bp
 from app.inspection.routes.inspection_routes import _apply_inspection_sorting
 from app.models import Adjudication, Inspection, Sample
+from app.shared.config import cfg
 from app.utils.fso_data import get_all_fso_names
 from app.utils.filters import parse_date
 import json
@@ -230,6 +231,220 @@ def daily_report():
         sort_by=sort_by,
         sort_order=sort_order,
         pagination=paginated,
+    )
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp-style markdown inspection report helpers
+# ---------------------------------------------------------------------------
+
+_ORDINAL_SUFFIXES = {1: "st", 2: "nd", 3: "rd"}
+
+
+def _ordinal_day(day: int) -> str:
+    if 11 <= (day % 100) <= 13:
+        suffix = "th"
+    else:
+        suffix = _ORDINAL_SUFFIXES.get(day % 10, "th")
+    return f"{day}{suffix}"
+
+
+def _format_date_long(dt) -> str:
+    if dt is None:
+        return "N/A"
+    return f"{_ordinal_day(dt.day)} {dt.strftime('%B %Y')}"
+
+
+def _format_date_range(dates) -> str:
+    if not dates:
+        return "N/A"
+    unique = sorted({d.date() if hasattr(d, "date") else d for d in dates})
+    if len(unique) == 1:
+        return _format_date_long(unique[0])
+    first = unique[0]
+    last = unique[-1]
+    if first.month == last.month and first.year == last.year:
+        return f"{_ordinal_day(first.day)} and {_ordinal_day(last.day)} {first.strftime('%B %Y')}"
+    return f"{_format_date_long(first)} to {_format_date_long(last)}"
+
+
+def _escape_whatsapp(text: str) -> str:
+    if text is None:
+        return ""
+    return str(text).replace("*", "\\*").replace("_", "\\_")
+
+
+def _checklist_violations(checklist_json: str | None):
+    if not checklist_json:
+        return []
+    try:
+        checklist = json.loads(checklist_json)
+    except (ValueError, TypeError):
+        return []
+    violations = []
+    for field, value in checklist.items():
+        if str(value).strip().lower() == "no" and field in CHECKLIST_LABELS:
+            violations.append(CHECKLIST_LABELS[field])
+    return violations
+
+
+def _premises_location(fbo_address: str | None) -> str:
+    if not fbo_address:
+        return "KMC Area"
+    addr = str(fbo_address).strip()
+    return addr if len(addr) <= 60 else addr[:57] + "…"
+
+
+def build_whatsapp_report(grouped, officer_names, date_range_str):
+    part_letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    lines = []
+    lines.append("*FOOD SAFETY INSPECTION REPORT*")
+    lines.append("*Kolkata Municipal Corporation | Regulatory Enforcement*")
+    lines.append("")
+    lines.append(
+        f"*Inspecting Officer:* {_escape_whatsapp(', '.join(officer_names))}, Food Safety Officer, KMC."
+    )
+    lines.append(
+        f"As per the direction of the Designated officer, a joint inspection drive was organized on {date_range_str}."
+    )
+    lines.append("")
+    lines.append("━━━━━━━━━━━━━━━━")
+    lines.append("")
+
+    for idx, (report_date, inspections) in enumerate(grouped):
+        letter = part_letters[idx % len(part_letters)]
+        date_label = _format_date_long(report_date)
+        premises_count = len(inspections)
+
+        valid_lic = 0
+        missing_lic = 0
+        for insp in inspections:
+            lic = insp.fssai_license or insp.ce_license_no
+            if lic and str(lic).strip() not in ("", "N/A", "None"):
+                valid_lic += 1
+            else:
+                missing_lic += 1
+
+        locations = ", ".join(_escape_whatsapp(_premises_location(i.fbo_address)) for i in inspections[:3])
+        more = f" and {premises_count - 3} more" if premises_count > 3 else ""
+        lines.append(f"*PART {letter}: {date_label}*")
+        lines.append("")
+        lines.append(f"Inspected: {premises_count} active licensed premises ({locations}{more}).")
+        lines.append("")
+        if missing_lic == 0:
+            lines.append(f"*Result:* All {premises_count} licences valid.")
+        else:
+            lines.append(f"*Result:* {valid_lic} of {premises_count} licences valid; {missing_lic} missing.")
+        lines.append("")
+
+        all_violations = []
+        for insp in inspections:
+            all_violations.extend(_checklist_violations(insp.checklist_json))
+        unique_violations = list(dict.fromkeys(all_violations))
+        if unique_violations:
+            lines.append(f"*Only non-compliance:* {', '.join(_escape_whatsapp(v) for v in unique_violations)}.")
+        else:
+            lines.append("*Only non-compliance:* None observed.")
+        lines.append("")
+
+        lines.append("*Premises:*")
+        for i, insp in enumerate(inspections, start=1):
+            name = _escape_whatsapp(insp.fbo_name or "Unnamed Premises")
+            lic = insp.fssai_license or insp.ce_license_no or "N/A"
+            location = _premises_location(insp.fbo_address)
+            lines.append(f"{i}. *{name}*   (Lic: {lic}) — {location}")
+        lines.append("")
+
+        actions = []
+        for insp in inspections:
+            if insp.notice_issued_at:
+                actions.append(f"Improvement Notice issued on {insp.notice_issued_at.strftime('%d %b %Y')}")
+            if insp.sample_collected:
+                actions.append(f"Sample collected ({insp.sample_code})")
+        if actions:
+            unique_actions = list(dict.fromkeys(actions))
+            lines.append(f"*Action:* {'; '.join(_escape_whatsapp(a) for a in unique_actions)}.")
+        else:
+            lines.append("*Action:* No major action required; routine follow-up at next inspection.")
+        lines.append("")
+        lines.append("━━━━━━━━━━━━━━━━")
+        lines.append("")
+
+    lines.append("*Notes:*")
+    lines.append("• Follow-up inspection to be scheduled where licence or registration is missing.")
+    lines.append("")
+    lines.append("*Regards*")
+    lines.append("_Food Safety team, KMC_")
+    lines.append(f"*Date:* {date_range_str}")
+
+    return "\n".join(lines)
+
+
+@inspection_bp.route("/whatsapp-report")
+def whatsapp_report():
+    """WhatsApp-style markdown inspection report for a date range.
+
+    Query params:
+      report_from, report_to — inclusive date bounds (YYYY-MM-DD). Defaults to today.
+      fso_name               — optional FSO filter.
+    Renders the report form and, when dates are supplied, the generated markdown.
+    """
+    if not cfg.whatsapp_report_enabled:
+        return jsonify({"error": "WhatsApp report feature is disabled"}), 404
+
+    report_from = request.args.get("report_from")
+    report_to = request.args.get("report_to")
+    filter_fso = request.args.get("fso_name")
+
+    today = date.today()
+    from_date = parse_date(report_from) if report_from else today
+    to_date = parse_date(report_to) if report_to else today
+    if not from_date:
+        from_date = today
+    if not to_date:
+        to_date = today
+    to_date_end = datetime(to_date.year, to_date.month, to_date.day, 23, 59, 59)
+
+    markdown = None
+    grouped = []
+    officer_names = []
+    date_range_str = ""
+
+    if report_from or report_to:
+        from app.models import FSO
+
+        query = Inspection.query.join(FSO, Inspection.fso_name == FSO.fso_name).filter(
+            Inspection.inspection_date >= from_date,
+            Inspection.inspection_date <= to_date_end,
+        )
+        if filter_fso:
+            query = query.filter(Inspection.fso_name == filter_fso)
+
+        inspections = _apply_inspection_sorting(query, "inspection_date", "asc").all()
+
+        by_date: dict = {}
+        for insp in inspections:
+            key = insp.inspection_date.date()
+            by_date.setdefault(key, []).append(insp)
+
+        grouped = sorted(by_date.items())
+        officer_names = sorted({i.fso_name for _, insps in grouped for i in insps})
+        all_dates = [d for d, _ in grouped]
+        date_range_str = _format_date_range(all_dates)
+        # Only build a report when there are inspections to report on.
+        if grouped:
+            markdown = build_whatsapp_report(grouped, officer_names, date_range_str)
+
+    return render_template(
+        "inspection/whatsapp_report.html",
+        markdown=markdown,
+        report_from=report_from or from_date.isoformat(),
+        report_to=report_to or to_date.isoformat(),
+        fso_names=get_all_fso_names(),
+        filter_fso=filter_fso,
+        grouped=grouped,
+        officer_names=officer_names,
+        date_range_str=date_range_str,
     )
 
 

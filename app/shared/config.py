@@ -1154,6 +1154,15 @@ _TABLE: tuple[Setting, ...] = (
         0.30,
         help="",
     ),
+    # --- WhatsApp-style inspection report (markdown) --------------------------
+    Setting(
+        "WHATSAPP_REPORT_ENABLED",
+        "whatsapp_report_enabled",
+        bool,
+        True,
+        opt_in=False,
+        help="Enable the WhatsApp-style markdown inspection report endpoint.",
+    ),
     # --- Progressive Web App (issue #70) --------------------------------------
     Setting(
         "ENABLE_PWA",
