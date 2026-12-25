@@ -141,3 +141,33 @@ class TestInspectionPagesRender:
     def test_premises_search_accepts_post(self, client):
         resp = client.post("/inspection/premises/search", data={"q": ""})
         assert resp.status_code == 200, resp.status_code
+
+    def test_index_form_contains_all_fields_and_submit_button(self, client):
+        """Guard against malformed markup closing the form early.
+
+        An extra ``</div>`` in the form used to kick every field after
+        ``concerned_food`` (and the Save button itself) outside
+        ``<form id="inspectionForm">``. Clicking Save then did nothing
+        because the submit button was not associated with the form.
+        """
+        import lxml.html
+
+        resp = client.get("/inspection/")
+        assert resp.status_code == 200
+        doc = lxml.html.fromstring(resp.get_data(as_text=True))
+        form = doc.get_element_by_id("inspectionForm")
+
+        names = {el.get("name") for el in form.xpath(".//input|.//select|.//textarea") if el.get("name")}
+        for field in (
+            "food_safety_officer_name",
+            "inspection_date",
+            "visit_purpose",
+            "fbo_name",
+            "fbo_address",
+            "notes",
+            "clean_premise",
+            "fssai_license",
+        ):
+            assert field in names, f"{field} fell outside the inspection form"
+
+        assert form.xpath(".//button[@type='submit']"), "Save button is not inside the inspection form"
