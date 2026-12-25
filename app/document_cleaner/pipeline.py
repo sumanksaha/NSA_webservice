@@ -33,7 +33,7 @@ def _rust_normalize(text: str, apply_hyphens: bool = True) -> str | None:
     to the pure-Python registry).
     """
     try:
-        from nsa_rust import normalize_text as _rust_normalize_text
+        from nsa_rust import normalize_text as _rust_normalize_text  # type: ignore[import]
     except ImportError:  # pragma: no cover - depends on build environment
         return None
     normalized: str | None = _rust_normalize_text(text, apply_hyphens)
@@ -47,7 +47,7 @@ def _rust_run_removers(lines: list[str], config) -> tuple[list[str], list[Remove
     extension is unavailable or errors (graceful degradation to pure Python).
     """
     try:
-        from nsa_rust import run_removers as _rust_run_removers
+        from nsa_rust import run_removers as _rust_run_removers  # type: ignore[import]
     except ImportError:  # pragma: no cover - depends on build environment
         return None
 
@@ -78,7 +78,7 @@ def _rust_remove_ocr_artifacts(text: str) -> tuple[str, list[RemovedItem]] | Non
     extension is unavailable or errors (graceful degradation to pure Python).
     """
     try:
-        from nsa_rust import remove_ocr_artifacts as _rust_remove_ocr_artifacts
+        from nsa_rust import remove_ocr_artifacts as _rust_remove_ocr_artifacts  # type: ignore[import]
     except ImportError:  # pragma: no cover - depends on build environment
         return None
     try:

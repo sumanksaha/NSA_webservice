@@ -45,7 +45,7 @@ class PageDetector:
             A :class:`PageDetectionResult` with all detections.
 
         """
-        import cv2
+        import cv2  # type: ignore[import]
 
         # Keep the original BGR image for stamp detection (needs color)
         is_color = len(image.shape) == 3
@@ -98,7 +98,7 @@ class PageDetector:
     @staticmethod
     def _detect_tables(gray: np.ndarray) -> list[DetectedObject]:
         """Detect table structures using horizontal and vertical line detection."""
-        import cv2
+        import cv2  # type: ignore[import]
 
         detected: list[DetectedObject] = []
         h, w = gray.shape
@@ -154,7 +154,7 @@ class PageDetector:
             gray: Grayscale version (needed for HoughCircles).
 
         """
-        import cv2
+        import cv2  # type: ignore[import]
 
         detected: list[DetectedObject] = []
 
@@ -231,7 +231,7 @@ class PageDetector:
         """Detect signatures by looking for cursive/handwritten text regions
         with distinctive stroke characteristics.
         """
-        import cv2
+        import cv2  # type: ignore[import]
 
         detected: list[DetectedObject] = []
         h, w = gray.shape
@@ -279,7 +279,7 @@ class PageDetector:
         """Detect watermarks by finding semi-transparent, repetitive patterns
         or text that is lighter than the surrounding area.
         """
-        import cv2
+        import cv2  # type: ignore[import]
 
         detected: list[DetectedObject] = []
 
