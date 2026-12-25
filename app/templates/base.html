@@ -263,6 +263,14 @@
                                 </li>
                                 <li>
                                     <a
+                                        href="{{ url_for('hr.index') }}"
+                                        class="nav-link {% if request.blueprint == 'hr' %}active{% endif %}"
+                                    >
+                                        <i class="fa-solid fa-user-tie"></i> HR
+                                    </a>
+                                </li>
+                                <li>
+                                    <a
                                         href="{{ url_for('adjudication.index') }}"
                                         class="nav-link {% if request.blueprint == 'adjudication' %}active{% endif %}"
                                     >

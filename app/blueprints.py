@@ -35,6 +35,7 @@ def register_blueprints(app: Flask) -> None:
     from app.knowledge_graph.api import graph_search_bp as _graph_search_bp
     from app.legal_analysis import legal_analysis_bp as _legal_analysis_bp
     from app.notepad import notepad_bp as _notepad_bp
+    from app.hr import hr_bp as _hr_bp
 
     # Phase 4: sample blueprint deprecated — samples accessed via inspection module
     # from app.sample.routes import sample_bp as _sample_bp
@@ -81,6 +82,7 @@ def register_blueprints(app: Flask) -> None:
         (_graph_search_bp, None),
         (_kg_bp, "/knowledge-graph"),
         (_notepad_bp, "/notepad"),
+        (_hr_bp, "/hr"),
         (_sync_bp, "/sync"),
         (_intelligence_bp, "/case-intelligence"),
         (_ai_bp, "/ai-assistant"),
@@ -100,3 +102,4 @@ def register_blueprints(app: Flask) -> None:
 
     for bp, prefix in registered:
         app.register_blueprint(bp, url_prefix=prefix)
+

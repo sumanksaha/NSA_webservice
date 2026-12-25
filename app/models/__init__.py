@@ -52,3 +52,4 @@ from app.models.rag import (
     RAGQueryLog,
     RAGResearchTarget,
 )
+from app.models.hr import HREntry

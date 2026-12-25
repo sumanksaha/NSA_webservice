@@ -1,0 +1,29 @@
+{% extends "inspection/base_inspection.html" %} {% block title %}HR{% endblock %} {% block content %}
+<div class="card">
+  <h2>HR - Leave & Duty Tracker</h2>
+  <form method="get" class="form-row" style="gap:.75rem;align-items:flex-end;">
+    <div class="form-group"><label>Year</label><input type="number" name="year" class="form-input" value="{{ year }}"></div>
+    <div class="form-group"><label>FSO</label><select name="fso_name" class="form-select"><option value="">All</option>{% for f in fsos %}<option value="{{ f }}" {% if fso_name==f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select></div>
+    <div class="form-group"><button class="btn btn-primary">Filter</button></div>
+  </form>
+  <h3>Summary</h3>
+  <table class="table"><thead><tr><th>FSO</th><th>Credited CL</th><th>CL Total</th><th>CL Used</th><th>EL Total</th><th>EL Used</th></tr></thead><tbody>
+  {% for fso,s in summary.items() %}<tr><td>{{ fso }}</td><td>{{ s.credited_cl }}</td><td>{{ s.cl_total }}</td><td>{{ s.cl_used }}</td><td>{{ s.el_total }}</td><td>{{ s.el_used }}</td></tr>{% endfor %}
+  </tbody></table>
+  <h3>Add Entry</h3>
+  <form method="post" action="{{ url_for('hr.add') }}" class="form-row" style="gap:.75rem;align-items:flex-end;">
+    <div class="form-group"><label>FSO</label><select name="fso_name" class="form-select">{% for f in fsos %}<option value="{{ f }}">{{ f }}</option>{% endfor %}</select></div>
+    <div class="form-group"><label>Date</label><input type="date" name="entry_date" class="form-input" required></div>
+    <div class="form-group"><label>Type</label><select name="entry_type" class="form-select"><option value="work">Work</option><option value="vvip">VVIP</option><option value="leave">Leave</option><option value="holiday">Holiday</option></select></div>
+    <div class="form-group"><label>Leave Type</label><select name="leave_type" class="form-select"><option value="">-</option><option value="CL">CL</option><option value="EL">EL</option></select></div>
+    <div class="form-group"><label>Days</label><input type="number" step="0.5" name="days" class="form-input" value="1"></div>
+    <div class="form-group"><label><input type="checkbox" name="is_holiday"> Holiday</label></div>
+    <div class="form-group"><label>Notes</label><input name="notes" class="form-input"></div>
+    <div class="form-group"><button class="btn btn-primary">Add</button></div>
+  </form>
+  <h3>Entries</h3>
+  <table class="table"><thead><tr><th>Date</th><th>FSO</th><th>Type</th><th>Holiday</th><th>Sunday</th><th>Leave</th><th>Days</th></tr></thead><tbody>
+  {% for e in entries %}<tr><td>{{ e.entry_date }}</td><td>{{ e.fso_name }}</td><td>{{ e.entry_type }}</td><td>{{ e.is_holiday }}</td><td>{{ e.is_sunday }}</td><td>{{ e.leave_type or '-' }}</td><td>{{ e.days }}</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock %}
