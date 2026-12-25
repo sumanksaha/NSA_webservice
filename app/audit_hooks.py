@@ -73,7 +73,11 @@ def _record_id_limit(bind) -> int:
     try:
         cached = _live_record_id_lengths.get(engine)
         if cached is None:
-            columns = sa_inspect(engine).get_columns("record_audit")
+            # Inspect through the bind itself.  In the after_flush hook this is
+            # a live Connection: passing the Engine would check out a second
+            # DBAPI connection, and on SQLite in-memory (SingletonThreadPool)
+            # closing that inspector rolls back the active transaction.
+            columns = sa_inspect(bind).get_columns("record_audit")
             length = next((col["type"].length for col in columns if col["name"] == "record_id"), None)
             cached = length or _MAX_RECORD_ID_LEN
             _live_record_id_lengths[engine] = cached
@@ -238,8 +242,9 @@ def _after_flush(session: Session, _flush_context):
 
     audited_model_types = (Adjudication, Bill, CaseFile, WorkDiaryEntry)
 
-    # Inserts
-    bind = session.get_bind()
+    # Inserts — use the active connection so introspection never checks out
+    # (and then rolls back) a separate connection for in-memory SQLite.
+    bind = session.connection()
     for target in session.new:
         if isinstance(target, audited_model_types):
             changes = _capture_insert(target)

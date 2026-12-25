@@ -4,7 +4,7 @@ Shared query helpers for bill generation and preview.
 """
 
 from app.extensions import db
-from app.models import BillSample, Sample
+from app.models import Bill, BillSample, Sample
 from app.utils.filters import parse_date
 
 
@@ -91,8 +91,18 @@ def mark_samples_as_billed(sample_ids, bill_id):
     if not sample_ids or not bill_id:
         return
 
-    # Mark as billed
-    Sample.query.filter(Sample.id.in_(sample_ids)).update({"billed": True})
+    # Pre-load Bill so its attributes are not expired when the flush below
+    # runs. After the caller commits Bill, all its attributes are expired;
+    # flush may try to reload them and fail if the row is not found.
+    db.session.get(Bill, bill_id)
+
+    # Load samples into session and mark as billed. Loading objects into the
+    # session (rather than bulk UPDATE) avoids stale-object errors when the
+    # calling code has recently committed the Bill and its attributes are
+    # expired.
+    samples = Sample.query.filter(Sample.id.in_(sample_ids)).all()
+    for sample in samples:
+        sample.billed = True
 
     # Create junction table entries
     for sample_id in sample_ids:
@@ -100,3 +110,6 @@ def mark_samples_as_billed(sample_ids, bill_id):
         exists = BillSample.query.filter_by(bill_id=bill_id, sample_id=sample_id).first()
         if not exists:
             db.session.add(BillSample(bill_id=bill_id, sample_id=sample_id))
+    # Flush so pending BillSample inserts are visible to subsequent queries
+    # in the same transaction (caller owns the final commit).
+    db.session.flush()

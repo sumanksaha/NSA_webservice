@@ -64,9 +64,11 @@ _FORM_RE = re.compile(
     re.IGNORECASE,
 )
 
-#: Keyword -> form number fallback for queries that describe a form without
-#: naming it explicitly (e.g. "notice" -> Form V, "seizure" -> Form III).
-_FORM_KEYWORD_MAP: dict[str, str] = {
+#: Subject keyword -> form for a query that explicitly asks *which form* is
+#: the document (e.g. "Which form does the FSO give as a notice?").  Applied
+#: only behind the form-question cue below: ordinary questions that merely
+#: mention "notice" or "bond" are not asking for a form number.
+_FORM_SUBJECT_MAP: dict[str, str] = {
     "notice": "v",
     "seizure": "iii",
     "bond": "iv",
@@ -76,22 +78,27 @@ _FORM_KEYWORD_MAP: dict[str, str] = {
     "receipt": "ii",
 }
 
+#: A question actually asking for the form identifier ("which form ...").
+_FORM_QUESTION_RE = re.compile(r"\b(?:which|what)\s+forms?\b", re.IGNORECASE)
+
 
 def detect_form(query: str) -> str | None:
-    """Return the canonical form name mentioned in the query, if any.
+    """Return the canonical form number mentioned in the query, if any.
 
-    Returns the form number in lowercase (e.g. "v") or None if no form
-    reference is detected. An explicit "Form NN" mention takes priority;
-    otherwise a keyword hint (notice -> Form V, seizure -> Form III, etc.)
-    is used as a fallback.
+    An explicit "Form NN" mention always takes priority.  Otherwise only a
+    query that explicitly asks "which/what form ..." may resolve a subject
+    keyword (notice -> Form V); ordinary questions mentioning the same word
+    do not imply a form.
     """
-    m = _FORM_RE.search(query or "")
+    text = query or ""
+    m = _FORM_RE.search(text)
     if m:
         return m.group(1).lower()
-    q = (query or "").lower()
-    for keyword, form in _FORM_KEYWORD_MAP.items():
-        if keyword in q:
-            return form
+    if _FORM_QUESTION_RE.search(text):
+        lower = text.lower()
+        for keyword, form in _FORM_SUBJECT_MAP.items():
+            if keyword in lower:
+                return form
     return None
 
 
@@ -105,6 +112,8 @@ def form_query(query: str) -> str | None:
     form = detect_form(query)
     if not form:
         return None
+    if _FORM_RE.search(query or ""):
+        return FORM_NAMES.get(form, f"Form {form.upper()}")
     return f"Form {form.upper()}"
 
 

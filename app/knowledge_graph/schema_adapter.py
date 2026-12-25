@@ -66,8 +66,10 @@ def load_schema() -> dict[str, Any]:
 
 _SCHEMA = load_schema()
 
-_RAW_ENTITY_TYPES = _SCHEMA.get("entity_types", [])
-ENTITY_TYPES: set[str] = {(item.get("key") if isinstance(item, dict) else str(item)) for item in _RAW_ENTITY_TYPES}
+_RAW_ENTITY_TYPES = _SCHEMA.get("entity_types", []) or []
+ENTITY_TYPES: set[str] = {
+    (item.get("key") if isinstance(item, dict) else str(item)) for item in _RAW_ENTITY_TYPES if isinstance(item, dict)
+}
 RELATIONSHIP_TYPES: set[str] = set(_SCHEMA.get("relationship_types", []))
 NODE_TYPE_MAP: dict[str, str] = _SCHEMA.get("node_type_map", {})
 

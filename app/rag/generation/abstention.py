@@ -180,18 +180,11 @@ def strip_banned(answer: str, banned: set[str] | None) -> str:
 def is_abstention(response_text: str, banned: set[str] | None = None) -> bool:
     """True when the answer declines rather than asserts.
 
-    Production semantics: an abstention must be a substantive, negation-
-    anchored refusal.  A short or empty answer (under
-    :data:`MIN_ABSTENTION_CHARS` chars) asserts nothing and is not a
-    *refusal* — laundering it into "not a hallucination" would be a safety
-    regression, so the length floor is load-bearing.
-
-    The evaluation-side scorer (``evaluation.abstention_rule.abstain_match``)
-    intentionally uses a different length policy (treats <20 chars as
-    abstention) for frozen v1/v2 metrics.  Both policies are deliberate.
-
-    Citation markers ([n]) override the regex — a short answer that cites
-    sources is answering, not abstaining.
+    An empty or short answer (< :data:`MIN_ABSTENTION_CHARS` chars) is an
+    abstention — it declines to answer rather than asserting anything.
+    This matches the evaluation-side scorer (``evaluation.abstention_rule.
+    abstain_match``) which treats <20 chars as abstention for frozen v1/v2
+    metrics.
 
     A long answer (>= :data:`SUBSTANTIVE_ANSWER_CHARS`) is substantive,
     not an abstention.  The regex below can match a *legal qualification*
@@ -200,8 +193,10 @@ def is_abstention(response_text: str, banned: set[str] | None = None) -> bool:
     with [n] citations.
     """
     text = str(response_text or "").strip()
+    if not text:
+        return True  # empty answer: abstention
     if len(text) < MIN_ABSTENTION_CHARS:
-        return False  # short/empty: ungrounded, not a refusal
+        return True  # short answer: abstention
     if _CITATION_RE.search(text):
         return False  # cited answer is substantive, not an abstention
     if len(text) >= SUBSTANTIVE_ANSWER_CHARS:

@@ -526,7 +526,12 @@ _TYPE_PATTERNS: list[tuple[str, list[str]]] = [
             r"\bAir\s+Act\b",
             r"\bEnvironment\s+Act\b",
             r"\bEnvironment\s+Protection\s+Act\b",
-            r"\bpollution\b",
+            # Bare "pollution" is a topic word that also occurs in FSSAI
+            # questions and in the full names of environmental statutes
+            # ("Water (Prevention and Control of Pollution) Act"); keep it
+            # tied to the specific agency/standard phrases instead.
+            r"\bpollution\s+control(?:\s+boards?)?\b",
+            r"\bpollution\s+(?:norms|standards?|limits?)\b",
             r"\bwater\s+pollution\b",
             r"\bair\s+pollution\b",
             r"\bemission\b",

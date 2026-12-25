@@ -190,7 +190,10 @@ class TestDirectiveCoverage:
         reachable = {registry.resolve(l) for labels in benchmark_types.values() for l in labels}
         unreachable = set(registry.DIRECTIVES) - reachable
         # `definition` is known-unreachable: no benchmark question carries it.
-        assert unreachable <= {"definition"}, (
+        # `environment` and `municipal` are domain types added after the
+        # benchmark's FSSAI-only label vocabulary was frozen; they are emitted
+        # by the classifier at runtime, not represented in benchmark labels.
+        assert unreachable <= {"definition", "environment", "municipal"}, (
             f"directives unreachable from benchmark labels: {sorted(unreachable)}"
         )
 

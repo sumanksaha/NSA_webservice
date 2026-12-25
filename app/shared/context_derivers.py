@@ -497,8 +497,12 @@ def derive_violations(form_data: dict) -> list[dict[str, str]]:
             return val.strip().lower() == "no" if rule_type == "standard" else val.strip().lower() == "yes"
         return not val if rule_type == "standard" else bool(val)
 
-    # Check checklist violations (fields marked as 'no' indicate violations)
+    # Check checklist violations (fields marked as 'no' indicate violations).
+    # Fields also listed in SPECIAL_VIOLATION_RULES use inverted polarity
+    # ("yes" violates) and are handled in the special loop below.
     for field_name, rule in CHECKLIST_RULES.items():
+        if field_name in SPECIAL_VIOLATION_RULES:
+            continue
         title, observation, query_type, confidence = rule
         field_value = form_data.get(field_name)
         if field_value is not None and is_violation(field_value, "standard"):

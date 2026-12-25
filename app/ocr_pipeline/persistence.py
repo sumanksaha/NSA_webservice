@@ -98,8 +98,11 @@ def run_ocr_pipeline(file_path: str | Path, sample_id: int | None = None):
             all_lab_params.extend(result.get("lab_test_parameters", []))
             combined_text += "\n" + result.get("extracted_text", "")
 
-    with open(file_path, "rb") as f:
-        file_hash = hashlib.sha256(f.read()).hexdigest()
+    try:
+        with open(file_path, "rb") as f:
+            file_hash = hashlib.sha256(f.read()).hexdigest()
+    except FileNotFoundError as exc:
+        raise ValueError(f"file not found: {file_path}") from exc
 
     return persist_ocr_result(
         file_path,

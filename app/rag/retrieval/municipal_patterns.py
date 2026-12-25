@@ -24,15 +24,6 @@ MUNICIPAL_KEYWORDS = [
     "ward committee",
     "councillor",
     "municipal",
-    "licen[cs]e",
-    "shop",
-    "complaint",
-    "hawkers?",
-    "waste",
-    "property tax",
-    "building",
-    "byelaws?",
-    "by-laws?",
 ]
 
 # Legacy classifier municipal pattern (single combined regex)
@@ -63,13 +54,4 @@ MUNICIPAL_PATTERNS_LEGAL = [
     r"\bward\s+committee\b",
     r"\bcouncillor\b",
     r"\bmunicipal\b",
-    r"\blicen[cs]e\b",
-    r"\bshop\b",
-    r"\bcomplaint\b",
-    r"\bhawkers?\b",
-    r"\bwaste\b",
-    r"\bproperty\s+tax\b",
-    r"\bbuilding\b",
-    r"\bbyelaws?\b",
-    r"\bby-laws?\b",
 ]

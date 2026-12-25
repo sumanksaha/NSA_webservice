@@ -86,8 +86,12 @@ PHOTO_UNOBSERVABLE_FIELDS: frozenset[str] = frozenset({"Pest_report", "Water_rep
 
 #: Every candidate answer, in one order, derived rather than re-declared.
 SCORABLE_FIELDS: tuple[str, ...] = tuple(
-    f for f in CHECKLIST_RULES if f not in PHOTO_UNOBSERVABLE_FIELDS
-) + tuple(f for f in SPECIAL_VIOLATION_RULES if f not in PHOTO_UNOBSERVABLE_FIELDS)
+    dict.fromkeys(
+        f
+        for f in (*CHECKLIST_RULES, *SPECIAL_VIOLATION_RULES)
+        if f not in PHOTO_UNOBSERVABLE_FIELDS
+    )
+)
 
 #: Fields whose stored form value records a violation as ``"yes"`` rather than
 #: ``"no"``. Mirrors ``derive_violations``; asserted against it in the tests.
@@ -106,7 +110,7 @@ _CRITERION = {**CHECKLIST_RULES, **SPECIAL_VIOLATION_RULES}
 
 def _question_for(field: str) -> str:
     """Ask for *presence* of the violation, so ``noul`` P(true) is ``p_violation``."""
-    title, observation = _CRITERION[field]
+    title, observation, _query_type, _confidence = _CRITERION[field]
     return (
         f"Answer true ONLY if the photograph positively shows that {observation} "
         f"({title}). If the subject is not visible in the frame, answer false. "

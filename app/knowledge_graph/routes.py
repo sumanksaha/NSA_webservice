@@ -55,7 +55,7 @@ def api(case_id: int):
 
     payload = engine.build_graph_for_case(
         case_id,
-        case_type=resolved.case_type,
+        case_type=str(resolved.case_type or ""),
     )
     if "error" in payload:
         return jsonify(payload), 404

@@ -156,7 +156,6 @@ def flags_used() -> dict:
     from app.shared.config import cfg
 
     return {
-        "prompt_variant": PROMPT_VARIANT,
         "structured_reasoner": bool(cfg.structured_reasoner),
         "query_type_directives": bool(cfg.query_type_directives),
         "structured_query_type_directives": bool(cfg.structured_query_type_directives),
