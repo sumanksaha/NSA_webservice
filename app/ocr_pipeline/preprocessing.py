@@ -107,7 +107,7 @@ class ImagePreprocessor:
 
         """
         try:
-            import cv2
+            import cv2  # type: ignore[import]
         except ImportError:
             logger.warning("OpenCV (cv2) not available — preprocessing disabled")
             return image, []
@@ -223,8 +223,8 @@ class ImagePreprocessor:
     def _correct_orientation(image: np.ndarray) -> np.ndarray:
         """Detect and correct page orientation (0/90/180/270 degrees)."""
         try:
-            import cv2
-            import pytesseract
+            import cv2  # type: ignore[import]
+            import pytesseract  # type: ignore[import]
 
             gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY) if len(image.shape) == 3 else image
 

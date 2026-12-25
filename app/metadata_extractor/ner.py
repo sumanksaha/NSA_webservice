@@ -65,7 +65,7 @@ class NERExtractor:
 
         for model in (_PREFERRED_MODEL, _ALTERNATE_MODEL):
             try:
-                import spacy
+                import spacy  # type: ignore[import]
 
                 self._nlp = spacy.load(model)
                 self._model_name = model

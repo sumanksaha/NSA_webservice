@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 
-import pandas as pd
+import pandas as pd  # type: ignore[import]
 
 from app.document_cleaner.models import CleanedDocument
 

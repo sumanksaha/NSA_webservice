@@ -120,7 +120,7 @@ class OCREngine:
         (Paddle / Tesseract) is tried.
         """
         try:
-            import easyocr
+            import easyocr  # type: ignore[import]
         except ImportError:
             logger.debug("easyocr not installed — skipping")
             return "", 0.0
@@ -187,7 +187,7 @@ class OCREngine:
     def _try_paddle(self, image: np.ndarray) -> tuple[str, float]:
         """Attempt OCR with PaddleOCR."""
         try:
-            from paddleocr import PaddleOCR
+            from paddleocr import PaddleOCR  # type: ignore[import]
         except ImportError:
             logger.debug("PaddleOCR not installed — skipping")
             return "", 0.0

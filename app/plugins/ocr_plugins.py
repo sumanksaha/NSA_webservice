@@ -41,7 +41,7 @@ class EasyOCRPlugin(OCRProvider):
     def available(self) -> bool:
         """True when the OCR backend can be constructed on this host."""
         try:
-            import easyocr  # noqa: F401  (lazy probe — the primary backend)
+            import easyocr  # type: ignore[import]  # noqa: F401  (lazy probe — the primary backend)
         except Exception:
             logger.debug("EasyOCRPlugin.available: easyocr not importable")
             return False
