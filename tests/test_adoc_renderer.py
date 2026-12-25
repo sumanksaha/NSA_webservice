@@ -104,16 +104,12 @@ class TestOutputFormat:
         path.write_text(content, encoding="utf-8")
         return path
 
-    def test_default_returns_docx_bytes(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-        path = self._write_template(tmp_path, content="Hello {{ who }}!")
-        monkeypatch.setattr(
-            adoc_renderer,
-            "_pandoc_cmd",
-            lambda *args: [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'PKDOCX')"],
-        )
+    def test_default_returns_docx_bytes(self, tmp_path: Path):
+        self._write_template(tmp_path, content="Hello {{ who }}!")
         with app.app_context():
             result = adoc_renderer.render_adoc_to_docx(tmp_path, "t.adoc", {"who": "World"})
-        assert result == b"PKDOCX"
+        assert isinstance(result, bytes)
+        assert result.startswith(b"PK")
 
     def test_adoc_format_returns_rendered_string(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         path = self._write_template(tmp_path, content="Title\n\nHello {{ who }}!")

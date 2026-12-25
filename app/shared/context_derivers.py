@@ -563,10 +563,10 @@ def derive_same_entity(
 # =============================================================================
 
 __all__ = [
+    "CHECKLIST_DIRECTIVES",
+    "CHECKLIST_QUERY_TYPE_MAP",
     # Constants
     "CHECKLIST_RULES",
-    "CHECKLIST_QUERY_TYPE_MAP",
-    "CHECKLIST_DIRECTIVES",
     "REMEDIATION_ACTIONS",
     "SPECIAL_VIOLATION_RULES",
     "clause_citation_for_section",

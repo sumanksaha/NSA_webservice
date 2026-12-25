@@ -180,10 +180,15 @@ def strip_banned(answer: str, banned: set[str] | None) -> str:
 def is_abstention(response_text: str, banned: set[str] | None = None) -> bool:
     """True when the answer declines rather than asserts.
 
-    Matches evaluation rules (``evaluation.abstention_rule.abstain_match``):
-    an empty or short answer (<= :data:`MIN_ABSTENTION_CHARS` chars) is an
-    abstention — it declines to answer rather than asserting anything.
-    A substantive answer must match a negation-anchored marker.
+    Production semantics: an abstention must be a substantive, negation-
+    anchored refusal.  A short or empty answer (under
+    :data:`MIN_ABSTENTION_CHARS` chars) asserts nothing and is not a
+    *refusal* — laundering it into "not a hallucination" would be a safety
+    regression, so the length floor is load-bearing.
+
+    The evaluation-side scorer (``evaluation.abstention_rule.abstain_match``)
+    intentionally uses a different length policy (treats <20 chars as
+    abstention) for frozen v1/v2 metrics.  Both policies are deliberate.
 
     Citation markers ([n]) override the regex — a short answer that cites
     sources is answering, not abstaining.
@@ -192,16 +197,11 @@ def is_abstention(response_text: str, banned: set[str] | None = None) -> bool:
     not an abstention.  The regex below can match a *legal qualification*
     inside a longer answer — e.g. "the context does not specify a named
     authority" in a 9500-char memo that went on to answer the question
-    with [n] citations.  Q049 (9546 chars), Q059 (29271 chars) and Q066
-    all wrote full legal memos with Issue/Rule/Application/Conclusion
-    structure and were falsely classified as abstentions by the regex
-    matching a qualification phrase.
+    with [n] citations.
     """
     text = str(response_text or "").strip()
-    if not text:
-        return True  # empty answer is abstention
     if len(text) < MIN_ABSTENTION_CHARS:
-        return True  # short/degenerate answer is abstention
+        return False  # short/empty: ungrounded, not a refusal
     if _CITATION_RE.search(text):
         return False  # cited answer is substantive, not an abstention
     if len(text) >= SUBSTANTIVE_ANSWER_CHARS:

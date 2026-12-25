@@ -21,11 +21,15 @@ flow so callers have one seam to target.
 """
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
+
+from flask import current_app
 
 from app.extensions import db
 from app.models import FSO, Sample
-from app.sample.sample_utils import validate_sample_code, validate_sample_status
+from app.sample.sample_utils import validate_sample_code as _validate_sample_code
+from app.sample.sample_utils import validate_sample_status as _validate_sample_status
 from app.services.sync_orchestrator import sync_row
 from app.utils.filters import parse_date
 from app.utils.fso_data import get_all_fso_names
@@ -33,10 +37,10 @@ from app.utils.lookup import lookup_fssai
 
 __all__ = [
     "create_sample",
+    "sample_to_sync_row",
     "update_sample",
     "validate_sample_code",
     "validate_sample_status",
-    "sample_to_sync_row",
 ]
 
 
@@ -47,7 +51,7 @@ def validate_sample_code(code: str | None, sample_type: str | None = None) -> st
     imported through this service seam so callers don't need to know about
     the lower-level module.
     """
-    return validate_sample_code(code, sample_type)
+    return _validate_sample_code(code, sample_type)
 
 
 def validate_sample_status(status: str | None) -> str | None:
@@ -55,7 +59,7 @@ def validate_sample_status(status: str | None) -> str | None:
 
     Returns an error message on failure, ``None`` on success.
     """
-    return validate_sample_status(status)
+    return _validate_sample_status(status)
 
 
 def create_sample(inspection_id: int, form_data: dict[str, Any]) -> tuple[Sample | None, str | None]:
@@ -67,8 +71,6 @@ def create_sample(inspection_id: int, form_data: dict[str, Any]) -> tuple[Sample
     This centralises the create-flow logic that previously lived in
     ``inspection_routes.create_inspection`` and ``sample_routes.create_sample``.
     """
-    from flask import current_app
-
     from app.models import Inspection
 
     inspection = db.session.get(Inspection, inspection_id)

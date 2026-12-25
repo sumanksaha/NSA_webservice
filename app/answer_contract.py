@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Iterable
 
 
 _CITATION_RE = re.compile(r"\[(\d+)\]")
@@ -67,8 +67,8 @@ def build_contract_prompt(question: str, context: str) -> str:
 
 __all__ = [
     "AnswerContract",
-    "parse_answer",
-    "extract_citations",
-    "verify_citations",
     "build_contract_prompt",
+    "extract_citations",
+    "parse_answer",
+    "verify_citations",
 ]

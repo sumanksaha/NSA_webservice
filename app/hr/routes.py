@@ -29,7 +29,7 @@ def index():
             HREntry.fso_name == fso,
             db.extract("year", HREntry.entry_date) == year,
             HREntry.entry_type.in_(["work", "vvip"]),
-            db.or_(HREntry.is_holiday == True, HREntry.is_sunday == True),
+            db.or_(HREntry.is_holiday.is_(True), HREntry.is_sunday.is_(True)),
         ).count()
         cl_used = db.session.query(db.func.coalesce(db.func.sum(HREntry.days), 0)).filter(
             HREntry.fso_name == fso,
