@@ -88,6 +88,31 @@ class TestChecklistCapture:
         finally:
             _teardown_test_env(ctx)
 
+    def test_blank_integer_fields_stored_as_null(self):
+        """Blank optional integer inputs must become NULL, not ''.
+
+        PostgreSQL rejects '' for integer columns (InvalidTextRepresentation),
+        which broke create-inspection saves from the UI when the optional
+        number inputs were left empty.
+        """
+        _app, client, ctx = _setup_test_env()
+        try:
+            resp = client.post(
+                "/inspection/create",
+                data=_base_form(
+                    days_allowed_for_errors="",
+                    errors_in_second_inspection="",
+                ),
+            )
+            assert resp.status_code in (200, 201), resp.data
+            inspection_id = resp.get_json()["inspection_id"]
+
+            data = client.get(f"/inspection/{inspection_id}").get_json()
+            assert data["days_allowed_for_errors"] is None
+            assert data["errors_in_second_inspection"] is None
+        finally:
+            _teardown_test_env(ctx)
+
     def test_violation_defaults_follow_adjudication_conventions(self):
         """artificial_colour / Expired_item default 'no' (= violation when 'yes');
         the other ten default 'yes' (= violation when 'no'). Unspecified items

@@ -21,6 +21,23 @@ from app.utils.fso_data import get_all_fso_names
 logger = logging.getLogger(__name__)
 
 
+def _optional_int(raw) -> int | None:
+    """Parse an optional integer form field; blank or invalid values become None.
+
+    PostgreSQL rejects ``""`` for integer columns, so optional numeric fields
+    must be stored as NULL rather than an empty string.
+    """
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return None
+
+
 def _apply_inspection_sorting(query, sort_by, sort_order):
     """Apply common sorting to an Inspection query joined with FSO.
 
@@ -238,18 +255,8 @@ def create_inspection():
     reinspection_of_id_raw = form_data.get("reinspection_of_id", "").strip()
     reinspection_of_id = int(reinspection_of_id_raw) if reinspection_of_id_raw.isdigit() else None
     is_reinspection = form_data.get("is_reinspection", "").strip().lower() in ("on", "true", "1", "yes")
-    days_allowed_for_errors = form_data.get("days_allowed_for_errors", "").strip()
-    if days_allowed_for_errors:
-        try:
-            days_allowed_for_errors = int(days_allowed_for_errors)
-        except ValueError:
-            days_allowed_for_errors = None
-    errors_in_second_inspection = form_data.get("errors_in_second_inspection", "").strip()
-    if errors_in_second_inspection:
-        try:
-            errors_in_second_inspection = int(errors_in_second_inspection)
-        except ValueError:
-            errors_in_second_inspection = None
+    days_allowed_for_errors = _optional_int(form_data.get("days_allowed_for_errors"))
+    errors_in_second_inspection = _optional_int(form_data.get("errors_in_second_inspection"))
     if visit_purpose not in ("", "routine", "complaint"):
         return jsonify({"error": 'visit_purpose must be "routine" or "complaint"'}), 400
     visit_purpose = visit_purpose or None
@@ -519,19 +526,9 @@ def update_inspection(inspection_id):
     if "is_reinspection" in form_data:
         inspection.is_reinspection = form_data["is_reinspection"].strip().lower() in ("on", "true", "1", "yes")
     if "days_allowed_for_errors" in form_data:
-        days_allowed = form_data["days_allowed_for_errors"].strip()
-        if days_allowed:
-            try:
-                inspection.days_allowed_for_errors = int(days_allowed)
-            except ValueError:
-                pass
+        inspection.days_allowed_for_errors = _optional_int(form_data["days_allowed_for_errors"])
     if "errors_in_second_inspection" in form_data:
-        errors_allowed = form_data["errors_in_second_inspection"].strip()
-        if errors_allowed:
-            try:
-                inspection.errors_in_second_inspection = int(errors_allowed)
-            except ValueError:
-                pass
+        inspection.errors_in_second_inspection = _optional_int(form_data["errors_in_second_inspection"])
 
     # Update checklist if any checklist fields are present
     checklist_updated = False
