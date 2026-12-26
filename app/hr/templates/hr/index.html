@@ -12,6 +12,7 @@
   </tbody></table>
   <h3>Add Entry</h3>
   <form method="post" action="{{ url_for('hr.add') }}" class="form-row" style="gap:.75rem;align-items:flex-end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <div class="form-group"><label>FSO</label><select name="fso_name" class="form-select">{% for f in fsos %}<option value="{{ f }}">{{ f }}</option>{% endfor %}</select></div>
     <div class="form-group"><label>Date</label><input type="date" name="entry_date" class="form-input" required></div>
     <div class="form-group"><label>Type</label><select name="entry_type" class="form-select"><option value="work">Work</option><option value="vvip">VVIP</option><option value="leave">Leave</option><option value="holiday">Holiday</option></select></div>
