@@ -177,38 +177,15 @@ def daily_report():
     if filter_fso:
         query = query.filter(Inspection.fso_name == filter_fso)
 
-    paginated = _apply_inspection_sorting(query, sort_by, sort_order).paginate(page=page, per_page=per_page, error_out=False)
+    ordered_query = _apply_inspection_sorting(query, sort_by, sort_order)
+    paginated = ordered_query.paginate(page=page, per_page=per_page, error_out=False)
     inspections = paginated.items
 
     # Build report data with violations and actions
     report_data = []
     for inspection in inspections:
-        # Parse checklist for violations
-        violations = []
-        if inspection.checklist_json:
-            try:
-                checklist = json.loads(inspection.checklist_json)
-                checklist_labels = CHECKLIST_LABELS
-                for field, value in checklist.items():
-                    if value == 'no' and field in checklist_labels:
-                        violations.append(checklist_labels[field])
-            except (ValueError, TypeError):
-                pass
-
-        # Determine action taken
-        action_taken = []
-        if inspection.notice_issued_at:
-            action_taken.append(f"Improvement Notice issued on {inspection.notice_issued_at.strftime('%d %b %Y')}")
-        if inspection.is_dismissed:
-            action_taken.append(f"Corrective measures implemented on {inspection.dismissed_at.strftime('%d %b %Y') if inspection.dismissed_at else 'N/A'}")
-        if inspection.adjudication_id:
-            action_taken.append(f"Adjudication linked (ID: {inspection.adjudication_id})")
-        if inspection.sample_collected:
-            action_taken.append(f"Sample collected ({inspection.sample_code})")
-        if not action_taken:
-            action_taken.append("No action taken yet")
-
-        # Use FSSAI license if available, else CE license
+        violations = _checklist_violations(inspection.checklist_json)
+        action_taken = _daily_action_items(inspection) or ["No action taken yet"]
         license_no = inspection.fssai_license or inspection.ce_license_no or "N/A"
 
         report_data.append({
@@ -222,6 +199,10 @@ def daily_report():
             "inspection_date": inspection.inspection_date.strftime('%d %b %Y') if inspection.inspection_date else "N/A",
         })
 
+    whatsapp_markdown = None
+    if paginated.total and cfg.whatsapp_report_enabled:
+        whatsapp_markdown = build_daily_whatsapp_report(ordered_query.all(), parsed_date)
+
     return render_template(
         "inspection/daily_report.html",
         report_data=report_data,
@@ -231,6 +212,7 @@ def daily_report():
         sort_by=sort_by,
         sort_order=sort_order,
         pagination=paginated,
+        whatsapp_markdown=whatsapp_markdown,
     )
 
 
@@ -286,6 +268,154 @@ def _checklist_violations(checklist_json: str | None):
         if str(value).strip().lower() == "no" and field in CHECKLIST_LABELS:
             violations.append(CHECKLIST_LABELS[field])
     return violations
+
+
+def _checklist_fully_compliant(checklist_json: str | None) -> bool:
+    """True only when every checklist item was explicitly marked compliant."""
+    if not checklist_json:
+        return False
+    try:
+        checklist = json.loads(checklist_json)
+    except (ValueError, TypeError):
+        return False
+    if not isinstance(checklist, dict):
+        return False
+    return all(
+        str(checklist.get(field, "")).strip().lower() == "yes" for field in CHECKLIST_LABELS
+    )
+
+
+def _daily_action_items(inspection) -> list[str]:
+    """Human-readable action items recorded for an inspection."""
+    actions = []
+    if inspection.notice_issued_at:
+        actions.append(f"Improvement Notice issued on {inspection.notice_issued_at.strftime('%d %b %Y')}")
+    if inspection.is_dismissed:
+        dismissed_on = inspection.dismissed_at.strftime("%d %b %Y") if inspection.dismissed_at else "N/A"
+        actions.append(f"Corrective measures implemented on {dismissed_on}")
+    if inspection.adjudication_id:
+        actions.append(f"Adjudication linked (ID: {inspection.adjudication_id})")
+    if inspection.sample_collected:
+        actions.append(f"Sample collected ({inspection.sample_code or 'N/A'})")
+    return actions
+
+
+def build_daily_whatsapp_report(inspections, report_date) -> str:
+    """Build a WhatsApp-ready markdown daily inspection report.
+
+    Uses WhatsApp-compatible formatting only (``*bold*``, ``_italic_``,
+    bullets, divider lines). No markdown tables or ``#`` headings because
+    WhatsApp does not render them.
+    """
+    total = len(inspections)
+    officers = sorted({i.fso_name for i in inspections if i.fso_name})
+    notice_count = sum(1 for i in inspections if i.notice_issued_at)
+    sample_count = sum(1 for i in inspections if i.sample_collected)
+    adjudication_count = sum(1 for i in inspections if i.adjudication_id)
+    with_violations = 0
+    fully_compliant = 0
+    violation_counts: dict[str, int] = {}
+    sample_lines: list[str] = []
+    remark_lines: list[str] = []
+
+    inspection_violations: dict[int, list[str]] = {}
+    for insp in inspections:
+        violations = _checklist_violations(insp.checklist_json)
+        inspection_violations[insp.id] = violations
+        if violations:
+            with_violations += 1
+            for label in violations:
+                violation_counts[label] = violation_counts.get(label, 0) + 1
+        if _checklist_fully_compliant(insp.checklist_json):
+            fully_compliant += 1
+        if insp.sample_collected:
+            fbo = _escape_whatsapp(insp.fbo_name or "Unnamed Premises")
+            sample_lines.append(f"{_escape_whatsapp(insp.sample_code or 'N/A')} — {fbo}")
+        if insp.notes:
+            fbo = _escape_whatsapp(insp.fbo_name or "Unnamed Premises")
+            remark_lines.append(f"{fbo}: {_escape_whatsapp(insp.notes)}")
+
+    unassessed = total - with_violations - fully_compliant
+
+    lines = [
+        "*FOOD SAFETY INSPECTION REPORT*",
+        "*Kolkata Municipal Corporation | Food Safety Department*",
+        "_Official Daily Report_",
+        "",
+        f"*Report Date:* {_format_date_long(report_date)}",
+        f"*Inspecting Officers:* {_escape_whatsapp(', '.join(officers)) if officers else 'N/A'}",
+        f"*Total Premises:* {total}",
+        "",
+        "━━━━━━━━━━━━━━━━",
+        "*SUMMARY*",
+        f"• Inspections conducted: {total}",
+        f"• Premises with violations: {with_violations}",
+        f"• Fully compliant premises: {fully_compliant}",
+        f"• Improvement notices issued: {notice_count}",
+        f"• Samples collected: {sample_count}",
+    ]
+    if unassessed:
+        lines.append(f"• Compliance not assessed / incomplete: {unassessed}")
+    if adjudication_count:
+        lines.append(f"• Cases referred for adjudication: {adjudication_count}")
+    lines.extend([
+        "━━━━━━━━━━━━━━━━",
+        "",
+        "*INSPECTION DETAILS*",
+        "",
+    ])
+
+    for idx, insp in enumerate(inspections, start=1):
+        fbo = _escape_whatsapp(insp.fbo_name or "Unnamed Premises")
+        license_no = _escape_whatsapp(insp.fssai_license or insp.ce_license_no or "N/A")
+        address = _escape_whatsapp(insp.fbo_address or "N/A")
+        violations = inspection_violations.get(insp.id, [])
+        actions = _daily_action_items(insp)
+
+        lines.append(f"*{idx}. {fbo}*")
+        lines.append(f"• FSO: {_escape_whatsapp(insp.fso_name or 'N/A')}")
+        lines.append(f"• Licence: {license_no}")
+        lines.append(f"• Address: {address}")
+        if insp.visit_purpose:
+            lines.append(f"• Purpose: {_escape_whatsapp(insp.visit_purpose.title())}")
+        if insp.is_reinspection:
+            lines.append("• Reinspection: Yes")
+        lines.append(f"• Violations: {'; '.join(_escape_whatsapp(v) for v in violations) if violations else 'None'}")
+        lines.append(
+            f"• Action: {'; '.join(_escape_whatsapp(a) for a in actions) if actions else 'No action taken yet'}"
+        )
+        lines.append("")
+
+    lines.append("━━━━━━━━━━━━━━━━")
+    lines.append("*VIOLATION SUMMARY*")
+    if violation_counts:
+        for label, count in sorted(violation_counts.items(), key=lambda item: (-item[1], item[0])):
+            lines.append(f"• {_escape_whatsapp(label)}: {count}")
+    else:
+        lines.append("• No violations observed")
+    lines.append("")
+
+    if sample_lines:
+        lines.append("━━━━━━━━━━━━━━━━")
+        lines.append("*SAMPLES COLLECTED*")
+        for sample in sample_lines:
+            lines.append(f"• {sample}")
+        lines.append("")
+
+    lines.append("━━━━━━━━━━━━━━━━")
+    lines.append("*REMARKS*")
+    if remark_lines:
+        for remark in remark_lines:
+            lines.append(f"• {remark}")
+    else:
+        lines.append("• No additional remarks.")
+    lines.append("• Follow-up inspection to be scheduled after the compliance deadline.")
+    lines.append("")
+    lines.append("━━━━━━━━━━━━━━━━")
+    lines.append("*Prepared By:* Food Safety Officer, KMC")
+    lines.append("_Generated from KMC Food Safety Inspection System_")
+
+    return "\n".join(lines)
 
 
 def _premises_location(fbo_address: str | None) -> str:

@@ -179,6 +179,19 @@ def create_inspection():
     scope = scoped_officer_name(current_user)
     if scope:
         form_data["food_safety_officer_name"] = scope
+    elif not getattr(current_user, "is_admin", False):
+        # Unbound non-admin (fso_name not set): deny-by-default per
+        # scoped_officer_name. Creating now would save the record under a
+        # form-picked FSO that the list view's scope filter (fso_name == "")
+        # would never surface, so the inspection would appear "saved" but
+        # never show in the inspection list. Reject up front with a clear
+        # message instead of silently storing an invisible record.
+        return (
+            jsonify({
+                "error": "Your account is not bound to an FSO. Ask an admin to assign an FSO to your account before creating inspections.",
+            }),
+            403,
+        )
 
     food_safety_officer_name = form_data.get("food_safety_officer_name", "").strip()
     inspection_date = form_data.get("inspection_date", "").strip()

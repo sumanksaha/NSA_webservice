@@ -94,6 +94,8 @@ block content %}
         </div>
 
         <div class="form-row form-row--2">
+            <div class="form-group">
+                <label for="compliance_deadline" class="form-label">Compliance Deadline</label>
                 <input
                     type="date"
                     id="compliance_deadline"
@@ -938,20 +940,24 @@ block content %}
             });
 
             let data = {};
+            const rawBody = await response.text().catch(function () { return ""; });
             try {
-                data = await response.json();
+                data = rawBody ? JSON.parse(rawBody) : {};
             } catch (parseError) {
                 // Non-JSON body — almost always a redirect (login 302) or a
                 // CSRF/HTML error page. Surface the status code instead of a
                 // cryptic "Unexpected token" alert so the failure is diagnosable.
-                const preview = await response.text().catch(function () { return ""; });
+                const preview = rawBody;
                 alert(
                     "Failed to create inspection: server responded with HTTP " +
                     response.status + " (expected JSON). " +
                     (response.status === 403 || response.status === 302
                         ? "Your session may have expired — please log in again."
                         : "") +
-                    (process.env.NODE_ENV === "development" ? "\n" + preview.slice(0, 200) : "")
+                    ((window.location.hostname === "localhost" ||
+                        window.location.hostname === "127.0.0.1")
+                        ? "\n" + preview.slice(0, 200)
+                        : "")
                 );
                 return;
             }

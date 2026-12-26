@@ -96,7 +96,25 @@
         Showing {{ report_data|length }} of {{ pagination.total }} inspections
     </p>
 
-    <div class="flex-between--wrap mt--md">
+    {% if whatsapp_markdown %}
+    <div class="section-header">
+        <h3><i class="fa-solid fa-whatsapp"></i> WhatsApp-Ready Report</h3>
+    </div>
+    <p class="form-hint" style="margin-bottom: 0.75rem;">
+        Copy this formatted text and paste directly into WhatsApp. Formatting
+        (<strong>*bold*</strong>, <em>_italic_</em>, bullets) is preserved in WhatsApp.
+    </p>
+    <div class="table-container" style="margin-bottom: 1rem;">
+        <div class="report-preview" id="dailyWhatsappReport" style="white-space: pre-wrap; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.5; background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; color: var(--text-body);">{{ whatsapp_markdown | e }}</div>
+    </div>
+    {% endif %}
+
+    <div class="flex-between--wrap mt--md" style="gap: 0.75rem;">
+        {% if whatsapp_markdown %}
+        <button type="button" class="btn btn-success" id="copyDailyWhatsAppBtn" onclick="copyDailyWhatsAppReport()">
+            <i class="fa-solid fa-copy"></i> Copy to WhatsApp
+        </button>
+        {% endif %}
         <button type="button" class="btn btn-primary" onclick="window.print()">
             <i class="fa-solid fa-print"></i> Print Report
         </button>
@@ -130,5 +148,44 @@
             });
         };
     });
+
+    function copyDailyWhatsAppReport() {
+        const block = document.getElementById("dailyWhatsappReport");
+        if (!block) return;
+        const text = block.innerText;
+        const btn = document.getElementById("copyDailyWhatsAppBtn");
+        const original = btn ? btn.innerHTML : "";
+        function onCopied() {
+            if (!btn) return;
+            btn.innerHTML = "<i class='fa-solid fa-check'></i> Copied!";
+            btn.classList.add("btn--success");
+            setTimeout(function () {
+                btn.innerHTML = original;
+                btn.classList.remove("btn--success");
+            }, 1500);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(onCopied, function (err) {
+                alert("Failed to copy report: " + err);
+            });
+        } else {
+            const textarea = document.createElement("textarea");
+            textarea.value = text;
+            textarea.style.position = "fixed";
+            textarea.style.opacity = "0";
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                if (document.execCommand("copy")) {
+                    onCopied();
+                } else {
+                    alert("Failed to copy report: clipboard copy was blocked.");
+                }
+            } catch (err) {
+                alert("Failed to copy report: " + err);
+            }
+            document.body.removeChild(textarea);
+        }
+    }
 </script>
 {% endblock %}

@@ -160,3 +160,76 @@ class TestWhatsAppReport:
             assert "FSO B FBO" not in html
         finally:
             _teardown_test_env(ctx)
+
+
+class TestDailyReportWhatsApp:
+    def test_daily_report_includes_whatsapp_markdown(self):
+        app, client, ctx = _setup_test_env()
+        try:
+            import json
+
+            from app.inspection.routes.derived_views import CHECKLIST_LABELS
+
+            with app.app_context():
+                full_compliant_checklist = json.dumps({field: "yes" for field in CHECKLIST_LABELS})
+                d = datetime(2026, 12, 23, 10, 0, tzinfo=UTC)
+                _make_inspection(
+                    d,
+                    "Kingshuk Patra",
+                    "Instakart Services Pvt Ltd",
+                    "Ward 97, NSC Bose Road",
+                    "12825019001707",
+                    checklist_json='{"license_display": "no", "clean_premise": "no"}',
+                    notice=True,
+                    sample=True,
+                )
+                _make_inspection(
+                    d,
+                    "Suman Kumar Saha",
+                    "Zepto Ltd",
+                    "Ward 97, Jadavpur",
+                    "12816019000027",
+                    checklist_json=full_compliant_checklist,
+                )
+                _make_inspection(
+                    d,
+                    "Suman Kumar Saha",
+                    "Partial Checklist FBO",
+                    "Ward 97, Salt Lake",
+                    "12816019000028",
+                    checklist_json='{"clean_premise": "yes"}',
+                )
+
+            resp = client.get("/inspection/daily-report?report_date=2026-12-23")
+            assert resp.status_code == 200, resp.data
+            html = resp.get_data(as_text=True)
+
+            assert "WhatsApp-Ready Report" in html
+            assert "Copy to WhatsApp" in html
+            assert "*FOOD SAFETY INSPECTION REPORT*" in html
+            assert "*Report Date:* 23rd December 2026" in html
+            assert "• Inspections conducted: 3" in html
+            assert "• Premises with violations: 1" in html
+            assert "• Fully compliant premises: 1" in html
+            assert "• Compliance not assessed / incomplete: 1" in html
+            assert "• Improvement notices issued: 1" in html
+            assert "• Samples collected: 1" in html
+            assert "• License Display: 1" in html
+            assert "• Clean Premises: 1" in html
+            assert "*INSPECTION DETAILS*" in html
+            assert "Instakart Services Pvt Ltd" in html
+            assert "Zepto Ltd" in html
+        finally:
+            _teardown_test_env(ctx)
+
+    def test_daily_report_without_inspections_has_no_markdown_block(self):
+        app, client, ctx = _setup_test_env()
+        try:
+            resp = client.get("/inspection/daily-report?report_date=2026-01-01")
+            assert resp.status_code == 200, resp.data
+            html = resp.get_data(as_text=True)
+            assert "No inspections found" in html
+            assert "WhatsApp-Ready Report" not in html
+            assert "Copy to WhatsApp" not in html
+        finally:
+            _teardown_test_env(ctx)
