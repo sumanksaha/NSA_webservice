@@ -90,7 +90,7 @@ dependencies = [
   # Pinned exactly: the Sentry docs site documents a 3.x line that is alpha-only
   # on PyPI, so an unpinned install would not be reproducible.
   "sentry-sdk[flask]==2.72.0",
-  "prometheus-client==0.26.0",
+  "prometheus-client==0.27.0",
   # Security floor (pip-audit gate, 2026-10-25): filelock is transitive
   # (huggingface-hub, torch, transformers) and 3.32.7 is flagged by
   # CVE-2026-112907 / CVE-2026-112913 / CVE-2026-112940. Fixed in 4.2.1;
